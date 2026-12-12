@@ -48,7 +48,7 @@ namespace ShampooFairy.Mvp
         private int? worldCullingMask;
 
         // The two ranks leave a clear sightline through the bathroom door.
-        private static Vector3 FairySlot(int i)
+        public static Vector3 FairySlot(int i)
         {
             var lateral = new[] {0, -1.5f, 1.5f, -1.5f, -3, -1.5f, -3, -3};
             var distance = new[] {0, -1.5f, -3, -4.5f, 0, 0, -3, -1.5f};

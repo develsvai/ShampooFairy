@@ -42,7 +42,9 @@ namespace ShampooFairy.Mvp.Editor
             BuildWalls();
             var ceiling=Shape("Ceiling",interior,Vector3.up*4.7f,new Vector3(90,.2f,60),"FFF1D9");
             ceiling.GetComponent<Renderer>().shadowCastingMode=ShadowCastingMode.Off;
-            Furnish();
+            var fairySpawn = Point(55.5f,11.5f);
+            var virusSpawn = Point(15.5f,9.5f);
+            Furnish(fairySpawn, virusSpawn);
             InteriorDetails(interior);
             interior.gameObject.SetActive(false);
             Garden();
@@ -66,8 +68,8 @@ namespace ShampooFairy.Mvp.Editor
             }
             match.ViewCamera=Lights();
             match.Interior=interior.gameObject;
-            match.FairySpawn=Point(55.5f,11.5f);
-            match.VirusSpawn=Point(15.5f,9.5f);
+            match.FairySpawn=fairySpawn;
+            match.VirusSpawn=virusSpawn;
             match.Overview=false;
             match.AutoStart=true;
             var grid=new MvpGrid();

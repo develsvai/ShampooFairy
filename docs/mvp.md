@@ -1,6 +1,6 @@
 # 샴푸요정 · 버블 저택
 
-**v25 · 2026-12-13**  [기획 문서](shampoo_fairy_GDD_v0.3.md)의 포탈과 감염체 규칙을 시험하는 **2D·3D LAN 대전**이다. 같은 네트워크에서 방장을 포함해 최대 10명이 함께 플레이할 수 있다. 혼자서 봇과 연습할 수도 있다.
+**v26 · 2026-12-13**  [기획 문서](shampoo_fairy_GDD_v0.3.md)의 포탈과 감염체 규칙을 시험하는 **2D·3D LAN 대전**이다. 같은 네트워크에서 방장을 포함해 최대 10명이 함께 플레이할 수 있다. 혼자서 봇과 연습할 수도 있다.
 
 **Tab**을 누르거나 **Esc → 내 시점**에서 2D와 3D 1인칭을 바꾼다. 같은 경기에서 한 명은 2D로, 다른 한 명은 3D로 플레이할 수 있다. **혼자 플레이에서 팀을 바꾸는 키는 T**다.
 
@@ -8,10 +8,10 @@
 
 ## 시작하기
 
-플레이할 때는 Unity 설치가 필요 없다. 각자 운영체제에 맞는 **v25** 파일을 받아 압축을 전부 푼다. 빌드와 공유용 ZIP은 `ShampooFairy/Builds/`에 저장하며 Git에서 제외한다.
+플레이할 때는 Unity 설치가 필요 없다. 각자 운영체제에 맞는 **v26** 파일을 받아 압축을 전부 푼다. 빌드와 공유용 ZIP은 `ShampooFairy/Builds/`에 저장하며 Git에서 제외한다.
 
-- **Windows x64**에서는 `Bubble Manor v25 Windows x64.zip`을 모두 압축 해제하고 폴더 안의 `Bubble Manor v25.exe`를 실행한다. 실행 파일과 `Bubble Manor v25_Data`, `MonoBleedingEdge`, `UnityPlayer.dll`을 같은 폴더에 그대로 둔다. 방화벽에서 물어보면 함께 플레이하는 신뢰할 수 있는 개인 네트워크에서만 통신을 허용한다.
-- **Apple Silicon Mac**에서는 `Bubble Manor v25.zip`의 `Bubble Manor v25.app`을 연다.
+- **Windows x64**에서는 `Bubble Manor v26 Windows x64.zip`을 모두 압축 해제하고 폴더 안의 `Bubble Manor v26.exe`를 실행한다. 실행 파일과 `Bubble Manor v26_Data`, `MonoBleedingEdge`, `UnityPlayer.dll`을 같은 폴더에 그대로 둔다. 방화벽에서 물어보면 함께 플레이하는 신뢰할 수 있는 개인 네트워크에서만 통신을 허용한다.
+- **Apple Silicon Mac**에서는 `Bubble Manor v26.zip`의 `Bubble Manor v26.app`을 연다.
 - Unity 6000.7.0f1에서는 `ShampooFairy` 프로젝트를 열고 **Tools → Shampoo Fairy → Portal House → Open scene**을 선택한 뒤 Play를 누른다. 씬은 [PortalHouse.unity](../ShampooFairy/Assets/Scenes/PortalHouse.unity)다.
 
 ## 내 시점 선택
@@ -27,7 +27,7 @@
 
 ## 같은 LAN에서 경기하기
 
-**방장과 참가자 모두 v25를 실행한다.** 통신 규약 **SFN6**에서는 각 입력에 화면 기준 이동인지 시선 기준 이동인지를 기록한다. 방장이 이동과 스킬을 판정하므로 서로 다른 시점으로 같은 경기를 진행할 수 있다. v24 이하와는 호환되지 않는다.
+**방장과 참가자 모두 v26을 실행한다.** 통신 규약 **SFN7**에서는 각 입력에 화면 기준 이동인지 시선 기준 이동인지를 기록한다. 방장이 이동과 스킬을 판정하므로 서로 다른 시점으로 같은 경기를 진행할 수 있다. 가구 배치가 다른 v25 이하와는 호환되지 않는다.
 
 1. 모두 같은 공유기의 Wi-Fi 또는 유선망에 연결한다. 시스템에서 로컬 네트워크 접근이나 수신 연결 허용 여부를 물으면 이 게임에 허용한다.
 2. 방장은 닉네임과 방 이름을 입력하고 **방 만들기**를 누른다. 비워 두면 자동으로 이름을 정한다. 한 컴퓨터에서 한 방을 열 수 있다.
@@ -203,27 +203,30 @@ WASD와 방향키는 같은 동작을 한다. [내 시점 선택](#내-시점-�
 
 ## 저택과 시점
 
-2D에서는 Unity의 방 격자와 벽 충돌체를 바탕으로 저택을 그린다. 3D 씬의 가구와 러그, 소품의 위치·크기·회전을 읽어 [제공받은 그림](third-party-assets.md#사용자-제공-자료)과 2D 도형으로 표시한다. 샴푸 거품, 물줄기 접촉점, 광선, 피격 효과는 3D의 실제 위치와 남은 시간을 따른다. 두 시점에서 같은 속도와 스킬 범위, 충돌, 오염도, 승패 규칙을 사용한다.
+2D에서는 Unity의 방 격자와 벽 충돌체를 바탕으로 저택을 그린다. 3D 씬에 배치한 180개 가구의 위치·크기·회전을 읽어 [제공받은 그림](third-party-assets.md#사용자-제공-자료)과 2D 도형으로 표시한다. 샴푸 거품, 물줄기 접촉점, 광선, 피격 효과는 3D의 실제 위치와 남은 시간을 따른다. 두 시점에서 같은 속도와 스킬 범위, 충돌, 오염도, 승패 규칙을 사용한다.
 
 3D에서는 바닥 가까이에서 가구를 올려다보도록 시점을 낮췄다. v15에서는 퍼지만 이전보다 10% 줄였다. 퍼지의 원본 대비 배율은 1인칭 0.45배, 전술 지도 1.89배다. 팬텀은 각각 0.5배와 2.1배를 유지한다. 흔들림이 없는 자세에서 1인칭 기준 팬텀 높이는 약 0.54m, 퍼지는 약 0.30m다. 퍼지의 몸통 중심은 기존 조준 기준인 바닥 위 0.255m 근처에 유지했다. 여러 마리가 겹치면 조준점에 가장 잘 맞는 대상을 우선하며 벽 뒤의 감염체는 선택되지 않는다.
 
-오염 격자는 120×80이다. 현재 배치에서 이동 가능한 1,475칸을 각각 네 칸으로 나눠 총 5,900칸의 오염도를 계산한다. 전체 오염률은 현재 점수를 최대 점수 11,800으로 나눈 비율이다. 한 감염체가 같은 가장자리에 계속 닿아도 점수가 반복해서 오르지 않는다. 재진입과 다른 감염체의 통과는 추가로 점수를 올린다. 중심은 진한 보라색, 가장자리는 연보라색이다.
+오염 격자는 120×80이다. 현재 배치에서 이동 가능한 1,504칸을 각각 네 칸으로 나눠 총 6,016칸의 오염도를 계산한다. 전체 오염률은 현재 점수를 최대 점수 12,032로 나눈 비율이다. 한 감염체가 같은 가장자리에 계속 닿아도 점수가 반복해서 오르지 않는다. 재진입과 다른 감염체의 통과는 추가로 점수를 올린다. 중심은 진한 보라색, 가장자리는 연보라색이다.
 
 ![90×60m 저택](images/manor-overview.png)
 
-90×60m 저택은 30개 구역과 문 38개로 구성된다. 거점은 동쪽 욕실과 서쪽 응접실이다. 가구를 옮긴 뒤 기존 배치에서 포탈 후보 4곳과 보급품 3개를 같은 방의 가까운 빈칸으로 옮겼다. 봇과 감염체는 가구와 벽의 충돌 영역을 피해 이동한다. 장식과 천장은 전술 지도에서만 감춘다.
+90×60m 저택은 30개 구역과 문 38개로 구성된다. 거점은 동쪽 욕실과 서쪽 응접실이다. 포탈 후보 50곳과 보급품 12곳은 가구를 놓은 뒤 각 방에서 목표 지점과 가장 가까운 이동 가능 칸으로 정한다. 봇과 감염체는 가구와 벽의 충돌 영역을 피해 이동한다. 장식과 천장은 전술 지도에서만 감춘다.
 
 ## 가구 배치
 
-[FairyFurniture 프리팹 17종](Furniture.md)으로 저택에 가구 85개를 배치했다. Unity에서 `PortalHouse` 씬의 `Bubble Manor  /  30 rooms → Furniture` 아래 방 이름으로 찾을 수 있다. [배치 코드](../ShampooFairy/Assets/MVP/Editor/ManorFurniture.cs)는 원본 메시, FairyWood 재질과 BoxCollider를 유지하고 각 인스턴스에 위치, 방향, 균일 배율(1.95~2.58배)과 충돌 레이어 8을 지정한다. 러그, 책, 화분 등은 [기존 소품](third-party-assets.md)을 함께 사용한다.
+[가구 배치 데이터](../ShampooFairy/Assets/MVP/Editor/FurnitureLayout.json)는 제공된 `furniture-layout(1).js`에서 추출한 30개 구역의 가구 28종 180개다. [FairyFurniture 프리팹 17종](Furniture.md) 126개는 원본 메시와 재질, 충돌체를 유지한다. 나머지 54개는 [Kenney 모델](third-party-assets.md#가구와-거실) 5종과 [추가 모델](../ShampooFairy/Assets/MVP/Editor/ManorExtraFurniture.cs) 6종을 쓴다.
+
+[배치 코드](../ShampooFairy/Assets/MVP/Editor/ManorFurniture.cs)는 북서쪽을 원점으로 50픽셀을 1.5m 한 칸으로 환산한다. `size`는 모델의 가장 긴 축 기준이며 `direction` 0·1·2·3은 남·북·동·서다. 욕실이 원본보다 두 칸 더 길어 산호 침실의 세로 좌표는 방 높이에 비례해 조정한다. 가구와 벽, 출입구, 시작점이 겹치면 같은 방 안에서 5cm 간격으로 가까운 빈자리를 찾는다. 이번 배치에서는 94개가 이동했고 `MvpBuilder.BuildBatch`를 실행하면 `Logs/Manor-layout.txt`에서 원본 ID별 이동량을 볼 수 있다.
+
+Unity의 `PortalHouse` 씬에서 `Bubble Manor  /  30 rooms → Furniture` 아래 방 이름으로 찾을 수 있다. 데이터를 수정하면 씬을 다시 생성한다. [2D 화면](images/manor-furniture-2d.png)은 저장된 3D 모델의 위치·크기·방향을 직접 읽는다. 가구마다 이동을 차단하는 충돌체는 하나다.
 
 | 구역별 화면 | 주요 가구 |
 | --- | --- |
-| [서관 응접실](images/manor-lounge.png) | 소파와 안락의자 두 개를 낮은 탁자 주위에 놓고 옆에 장스탠드를 뒀다. |
-| [오락실](images/manor-arcade.png) | 북쪽 벽에 오락기 세 대를 놓고 TV 앞에 별도 좌석을 뒀다. |
-| [대식당](images/manor-dining.png) · [중앙 주방](images/manor-kitchen.png) | 원탁 두 개에 의자를 네 개씩 배치했다. 냉장고와 조리대는 주방 문을 피해 서쪽 벽으로 모았다. |
-| [민트 침실](images/manor-bedroom.png) · [거품 욕실](images/manor-bath.png) | 침대 옆에 협탁과 조명을 놓았다. 욕실은 창가에 욕조를, 북쪽 벽에 세면대 두 개를 뒀다. |
-| 나머지 구역 | 서재와 작업실에 책상과 책장, 드레스룸에 옷장, 창고와 세탁실에 상자, 회랑과 데크에 벤치를 뒀다. |
+| [서관 응접실](images/manor-lounge.png) | 소파 맞은편에 TV를 두고 낮은 탁자의 양옆에 안락의자를 배치했다. |
+| [오락실](images/manor-arcade.png) | 북쪽 벽을 따라 오락기 세 대가 있고 남쪽에 소파가 있다. |
+| [대식당](images/manor-dining.png) · [중앙 주방](images/manor-kitchen.png) | 식탁 주위에 의자 네 개를 배치했다. 주방에는 냉장고와 조리대, 싱크대, 가스레인지가 있다. |
+| [민트 침실](images/manor-bedroom.png) · [거품 욕실](images/manor-bath.png) | 침대와 옷장, 서랍장을 놓았다. 욕실에는 욕조와 세면대, 변기, 협탁이 있다. |
 
 ## 검증
 
@@ -250,12 +253,12 @@ Unity에서 **Shampoo Fairy → Dimensions**를 연다. [시점 검사 코드](.
 | `-batchmode -executeMethod ShampooFairy.Mvp.Editor.ManorDimensionChecks.TestLanDimensionsBatch` | 2D와 3D가 함께 플레이하는 LAN 검사 |
 | `-batchmode -quit -buildTarget StandaloneWindows64 -executeMethod ShampooFairy.Mvp.Editor.MvpValidation.BuildWindowsProbe` | Windows용 LAN 검사용 앱 생성 |
 | `-batchmode -quit -executeMethod ShampooFairy.Mvp.Editor.MvpValidation.BuildLanProbe` | 서로 다른 프로세스에서 방장과 참가자를 자동 조작할 수 있는 별도의 검사용 앱 생성 |
-| `-batchmode -quit -executeMethod ShampooFairy.Mvp.Editor.MvpValidation.BuildMac` | `Builds/Bubble Manor v25.app` 생성 |
-| `-batchmode -quit -buildTarget StandaloneWindows64 -executeMethod ShampooFairy.Mvp.Editor.MvpValidation.BuildWindows` | `Builds/Bubble Manor v25 Windows x64/Bubble Manor v25.exe`와 실행에 필요한 파일 생성 |
+| `-batchmode -quit -executeMethod ShampooFairy.Mvp.Editor.MvpValidation.BuildMac` | `Builds/Bubble Manor v26.app` 생성 |
+| `-batchmode -quit -buildTarget StandaloneWindows64 -executeMethod ShampooFairy.Mvp.Editor.MvpValidation.BuildWindows` | `Builds/Bubble Manor v26 Windows x64/Bubble Manor v26.exe`와 실행에 필요한 파일 생성 |
 
 Mac에서 Windows용으로 빌드할 때는 해당 Unity 에디터에 **Windows Build Support (Mono)** 모듈을 설치한다. 배포할 때는 이름이 `_BackUpThisFolder_ButDontShipItWithYourGame`으로 끝나는 백업 폴더를 제외하고 Windows 빌드 폴더 전체를 ZIP으로 압축한다.
 
-Mac 빌드 후에는 로컬 네트워크 안내 문구가 들어간 앱에 다시 서명한다. 로컬 테스트용 서명 예시는 `codesign --force --deep --sign - "Builds/Bubble Manor v25.app"`이다. 공유용 ZIP은 로컬 서명만 적용한 테스트 빌드이므로 다른 Mac에서 macOS가 실행을 제한할 수 있다.
+Mac 빌드 후에는 로컬 네트워크 안내 문구가 들어간 앱에 다시 서명한다. 로컬 테스트용 서명 예시는 `codesign --force --deep --sign - "Builds/Bubble Manor v26.app"`이다. 공유용 ZIP은 로컬 서명만 적용한 테스트 빌드이므로 다른 Mac에서 macOS가 실행을 제한할 수 있다.
 
 [별도 프로세스 검사](../ShampooFairy/Assets/MVP/Scripts/ManorLanProbe.cs)는 `Builds/Bubble Manor Probe.app`에 로컬 서명 후 실행 파일을 같은 Mac에서 두 번 실행한다. 한쪽은 `-manorHost`, 다른 쪽은 `-manorGuest`를 지정하고 각각 `-logFile`에 서로 다른 절대 경로를 넣는다. 다른 LAN 검사와 같은 포트를 사용하므로 순차적으로 실행한다. 두 로그에 같은 시드와 `PROBE_DONE success=True`, `blocked=True`, `direct=True`, `protection=True`가 남고 양쪽의 `switches` 값이 6 이상인지 확인한다. 화면을 캡처할 수 없는 환경에서는 두 프로세스에 `-manorNoCapture`를 추가한다. 로컬 테스트의 방 주소는 `127.0.0.1`이다. 다른 컴퓨터에서는 방장 대기실에 표시된 LAN 주소를 쓴다. 일반 게임 빌드에서는 이 자동 조작 코드가 제외된다.
 

@@ -4,7 +4,7 @@ namespace ShampooFairy.Mvp
 {
     public sealed partial class MvpHud
     {
-        // Pixel crops supplied by v28 furniture-direction-data.js; front, back, left, right.
+        // Pixel crops supplied by v28 furniture-direction-data.js; front, back, right, left.
         private static readonly Dictionary<string, Rect[]> FurnitureCrops = new()
         {
             { "arcade_cabinet", new[] { new Rect(117, 8, 391, 582), new Rect(747, 9, 389, 581), new Rect(177, 650, 278, 573), new Rect(799, 650, 277, 573) } },

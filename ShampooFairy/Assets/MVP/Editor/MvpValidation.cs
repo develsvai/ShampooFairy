@@ -14,7 +14,7 @@ namespace ShampooFairy.Mvp.Editor
         public static void BuildLanProbe() => BuildDesktopPlayer(BuildTarget.StandaloneOSX, true);
         [MenuItem("Shampoo Fairy/Build/Windows LAN Probe")]
         public static void BuildWindowsProbe() => BuildDesktopPlayer(BuildTarget.StandaloneWindows64, true);
-        [MenuItem("Shampoo Fairy/Build/Windows v25 (2D + 3D)")]
+        [MenuItem("Shampoo Fairy/Build/Windows v26 (2D + 3D)")]
         public static void BuildWindows() => BuildDesktopPlayer(BuildTarget.StandaloneWindows64);
         public static void BuildWindowsBundle() { BuildWindows(); BuildWindowsProbe(); }
 
@@ -37,9 +37,9 @@ namespace ShampooFairy.Mvp.Editor
                 PlayerSettings.defaultScreenWidth=1280;
                 PlayerSettings.defaultScreenHeight=800;
                 PlayerSettings.resizableWindow=true;
-                var name = probe ? "Bubble Manor Probe" : "Bubble Manor v25";
+                var name = probe ? "Bubble Manor Probe" : "Bubble Manor v26";
                 PlayerSettings.productName = name;
-                PlayerSettings.SetApplicationIdentifier(target, probe ? "com.shampoofairy.manor.probe" : "com.shampoofairy.manor.v25");
+                PlayerSettings.SetApplicationIdentifier(target, probe ? "com.shampoofairy.manor.probe" : "com.shampoofairy.manor.v26");
                 if (windows && backend != ScriptingImplementation.Mono2x)
                     PlayerSettings.SetScriptingBackend(target, ScriptingImplementation.Mono2x);
                 var output = windows ? $"Builds/{name} Windows x64/{name}.exe" : $"Builds/{name}.app";

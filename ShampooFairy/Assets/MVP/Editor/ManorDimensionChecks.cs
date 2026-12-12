@@ -313,20 +313,47 @@ namespace ShampooFairy.Mvp.Editor
             .GetMethods(BindingFlags.Instance | BindingFlags.NonPublic)
             .Single(method => method.Name == name && method.GetParameters().Length == args.Length).Invoke(target, args);
 
+        private static void CheckFurniturePresentation(MvpHud hud, Action<bool, string> check)
+        {
+            if (Member(hud, "virusFloor") == null) Call(hud, "PrepareVirusMap");
+            var props = ((IList)Member(hud, "virusProps")).Cast<object>().Select(p => (
+                Name: (string)p.GetType().GetField("Name").GetValue(p),
+                Bounds: (Bounds)p.GetType().GetField("Bounds").GetValue(p),
+                Direction: (int)p.GetType().GetField("Direction").GetValue(p))).ToList();
+            var furniture = UnityEngine.Object.FindObjectsByType<Transform>()
+                .Single(t => t.name == "Furniture" && t.gameObject.scene == hud.gameObject.scene);
+            var source = furniture.Cast<Transform>().SelectMany(room => room.Cast<Transform>()).ToArray();
+            check(source.Length == MvpValidation.ExpectedFurnitureCount && props.Count == source.Length,
+                $"shared furniture count 2D={props.Count}, 3D={source.Length}");
+            var names = props.Select(p => p.Name).Distinct().ToArray();
+            check(names.Length == 28, "all 28 furniture types represented in 2D");
+            foreach (var name in new[] { "tablecoffee", "standinglamp", "tvnightstand", "pottedplant",
+                         "kitchensink", "kitchenstove", "dresser", "toilet", "makeupvanity", "clothesrack", "fulllengthmirror" })
+                check(names.Contains(name), "supplementary furniture visible in 2D: " + name);
+
+            // The four sprite slots face south, north, east and west. Model fronts are local -Z.
+            var fronts = new[] { Vector3.back, Vector3.forward, Vector3.right, Vector3.left };
+            foreach (var item in source)
+            {
+                var bounds = item.GetComponentsInChildren<MeshRenderer>().Select(r => r.bounds)
+                    .Aggregate((a, b) => { a.Encapsulate(b); return a; });
+                string name = item.name.ToLowerInvariant();
+                int index = props.FindIndex(p => p.Name == name &&
+                    Vector3.Distance(p.Bounds.center, bounds.center) < .001f &&
+                    Vector3.Distance(p.Bounds.size, bounds.size) < .001f &&
+                    p.Direction >= 0 && p.Direction < fronts.Length &&
+                    Vector3.Dot(fronts[p.Direction], -item.forward) > .99999f);
+                if (index < 0)
+                    throw new InvalidOperationException($"No matching 2D furniture at {item.parent.name}/{item.name} {item.position:F3}");
+                props.RemoveAt(index);
+            }
+            check(props.Count == 0, $"all {source.Length} items have matching 2D and 3D positions, bounds and directions");
+        }
+
         private static void CheckPresentation(MvpMatch m, Action<bool, string> check)
         {
             string settings = JsonUtility.ToJson(m.Settings);
-            var hud = m.GetComponent<MvpHud>();
-            if (Member(hud, "virusFloor") == null) Call(hud, "PrepareVirusMap");
-            var props = (IList)Member(hud, "virusProps");
-            var furniture = UnityEngine.Object.FindObjectsByType<Transform>()
-                .Single(t => t.name == "Furniture");
-            var source = furniture.Cast<Transform>().SelectMany(room => room.Cast<Transform>())
-                .Where(t => t.GetComponentsInChildren<MeshRenderer>().Length > 0).ToArray();
-            check(props.Count == source.Length, "2D includes every 3D furniture model and non-colliding decoration");
-            foreach (string name in new[] { "pottedplant", "ruground", "toilet", "books", "laptop", "washer" })
-                check(props.Cast<object>().Any(p => (string)p.GetType().GetField("Name").GetValue(p) == name),
-                    "original furniture retained: " + name);
+            CheckFurniturePresentation(m.GetComponent<MvpHud>(), check);
 
             var virus = m.Actors.First(a => a.IsVirus);
             var origin = MvpManor.Point(32.5f, 11.5f);

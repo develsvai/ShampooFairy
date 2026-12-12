@@ -52,10 +52,10 @@ namespace ShampooFairy.Mvp
                 case "bookshelf": return "bookshelf";
                 case "chair": return "chair";
                 case "desk": return "desk";
-                case "diningtable": case "tablecoffee": return "dining_table";
+                case "diningtable": return "dining_table";
                 case "floorlamp": return "floor_lamp";
                 case "fridge": return "fridge";
-                case "kitchencounter": case "kitchenstove": case "kitchensink": return "kitchen_counter";
+                case "kitchencounter": return "kitchen_counter";
                 case "nightstand": return "nightstand";
                 case "wardrobe": return "wardrobe";
                 case "bathtub": return "bathtub";
@@ -119,8 +119,9 @@ namespace ShampooFairy.Mvp
                     if (renderers.Length == 0) continue;
                     var b = renderers[0].bounds;
                     foreach (var renderer in renderers) b.Encapsulate(renderer.bounds);
+                    // The prefab faces -Z at rest. The lower-left frame faces east, lower-right west.
                     int quadrant = Mathf.RoundToInt(Mathf.Repeat(item.eulerAngles.y, 360) / 90f) % 4;
-                    int direction = quadrant == 0 ? 0 : quadrant == 2 ? 1 : quadrant == 1 ? 2 : 3;
+                    int direction = quadrant switch { 0 => 0, 2 => 1, 3 => 2, _ => 3 };
                     var material = renderers[0].sharedMaterial;
                     virusProps.Add(new FlatProp { Bounds = b, Art = FurnitureArt(item.name),
                         Name = item.name.ToLowerInvariant(), Direction = direction,

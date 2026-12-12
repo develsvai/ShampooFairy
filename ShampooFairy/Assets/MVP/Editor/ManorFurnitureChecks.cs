@@ -10,6 +10,8 @@ namespace ShampooFairy.Mvp.Editor
 {
     public static partial class MvpValidation
     {
+        internal const int ExpectedFurnitureCount = 180;
+
         static void CaptureFurniture(Camera camera)
         {
             var pose = camera.transform;
@@ -24,12 +26,12 @@ namespace ShampooFairy.Mvp.Editor
             }
             try
             {
-                Room("lounge",10.75f,13.15f,2.35f,7.52f,8.4f,1.02f);
-                Room("arcade",24.2f,7.55f,1.62f,23.26f,3.5f,1.55f);
-                Room("bedroom",45.6f,18.6f,2.42f,42.65f,15.32f,.95f);
-                Room("bath",51.65f,12.6f,2.15f,55.48f,10.99f,1.05f);
-                Room("dining",33.6f,19.39f,2.92f,31,16.5f,1.4f);
-                Room("kitchen",26.25f,15.35f,1.9f,21.2f,16.5f,1.46f);
+                Room("lounge",10.9f,10.75f,2.92f,7.1f,7.85f,1.02f);
+                Room("arcade",24.2f,7.55f,1.9f,22.3f,3.25f,1.48f);
+                Room("bedroom",46.2f,14.4f,2.35f,42.1f,18.1f,.95f);
+                Room("bath",52.05f,13.6f,2.15f,56.38f,10.9f,1.05f);
+                Room("dining",37.3f,19.2f,2.92f,33.3f,16.6f,1.25f);
+                Room("kitchen",25.5f,18.15f,2.25f,22.7f,14.45f,1.32f);
             }
             finally { pose.SetPositionAndRotation(position,rotation); }
         }
@@ -51,42 +53,45 @@ namespace ShampooFairy.Mvp.Editor
             string Place(Transform t) => $"{t.parent?.name}/{t.name} {t.position:F3}";
             var checkedBoxes = new HashSet<Collider>();
             Physics.SyncTransforms();
-            var items = furniture ? furniture.GetComponentsInChildren<Transform>(true) : Array.Empty<Transform>();
+            // A composite model may have many mesh children, but only one root on the floor.
+            var items = furniture ? furniture.transform.Cast<Transform>()
+                .SelectMany(room => room.Cast<Transform>()).ToArray() : Array.Empty<Transform>();
+            if (items.Length != ExpectedFurnitureCount) errors.Add($"배치 수 {items.Length}/{ExpectedFurnitureCount}");
             foreach (var t in items)
             {
+                void Fail(string reason) => errors.Add($"{Place(t)}  {reason}");
                 var go = t.gameObject;
                 var source = PrefabUtility.GetCorrespondingObjectFromSource(go);
                 var path = source ? AssetDatabase.GetAssetPath(source) : "";
                 var filter = go.GetComponent<MeshFilter>();
                 var mesh = filter ? filter.sharedMesh : null;
                 var status = PrefabUtility.GetPrefabInstanceStatus(go);
-                if (!counts.ContainsKey(path))
-                {
-                    if (status == PrefabInstanceStatus.MissingAsset || counts.ContainsKey($"{root}Prefabs/{go.name}.prefab") ||
-                        (mesh && AssetDatabase.GetAssetPath(mesh).StartsWith(root, StringComparison.Ordinal)))
-                        errors.Add($"{Place(t)} 프리팹 연결 누락 ({mesh?.name})");
-                    continue; // Other decorative models and their footprints are not FairyFurniture.
-                }
-
-                string kind = Path.GetFileNameWithoutExtension(path);
-                void Fail(string reason) => errors.Add($"{kind} {Place(t)}  {reason}");
-                if (status != PrefabInstanceStatus.Connected || !PrefabUtility.IsAnyPrefabInstanceRoot(go))
-                    Fail("원본 프리팹과 연결되지 않음");
-                else counts[path]++;
-                if (!mesh || mesh != AssetDatabase.LoadAssetAtPath<Mesh>($"{root}Meshes/{kind}.asset"))
-                    Fail("공유 메시 불일치");
-                var renderer = go.GetComponent<MeshRenderer>();
-                if (!go.activeInHierarchy || !renderer || !renderer.enabled ||
-                    renderer.sharedMaterials.Length != 1 || renderer.sharedMaterial != material)
-                    Fail("렌더러 비활성 또는 공유 재질 불일치");
-
                 var box = go.GetComponent<BoxCollider>();
-                var original = source.GetComponent<BoxCollider>();
-                if (!box || !original) { Fail("BoxCollider 누락"); continue; }
-                if (go.layer != 8 || !box.enabled || box.isTrigger || go.GetComponentsInChildren<Collider>(true).Length != 1 ||
-                    PrefabUtility.GetCorrespondingObjectFromSource(box) != original ||
-                    box.center != original.center || box.size != original.size)
-                    Fail("원본 충돌체 설정 또는 레이어 8 불일치");
+                if (!box) { Fail("루트 BoxCollider 누락"); continue; }
+                if (go.layer != 8 || !box.enabled || box.isTrigger || go.GetComponentsInChildren<Collider>(true).Length != 1)
+                    Fail("단일 충돌체 또는 레이어 8 불일치");
+                if (!go.activeInHierarchy || !go.GetComponentsInChildren<MeshRenderer>().Any(r => r.enabled &&
+                    r.TryGetComponent<MeshFilter>(out var f) && f.sharedMesh))
+                    Fail("표시 가능한 메시 누락");
+                if (counts.ContainsKey(path))
+                {
+                    string kind = Path.GetFileNameWithoutExtension(path);
+                    if (status != PrefabInstanceStatus.Connected || !PrefabUtility.IsAnyPrefabInstanceRoot(go))
+                        Fail("원본 프리팹과 연결되지 않음");
+                    else counts[path]++;
+                    if (go.name != kind || !mesh || mesh != AssetDatabase.LoadAssetAtPath<Mesh>($"{root}Meshes/{kind}.asset"))
+                        Fail("프리팹 이름 또는 공유 메시 불일치");
+                    var renderer = go.GetComponent<MeshRenderer>();
+                    if (!renderer || !renderer.enabled || renderer.sharedMaterials.Length != 1 || renderer.sharedMaterial != material)
+                        Fail("렌더러 비활성 또는 공유 재질 불일치");
+                    var original = source.GetComponent<BoxCollider>();
+                    if (!original || PrefabUtility.GetCorrespondingObjectFromSource(box) != original ||
+                        box.center != original.center || box.size != original.size)
+                        Fail("원본 충돌체 설정 불일치");
+                }
+                else if (status == PrefabInstanceStatus.MissingAsset || counts.ContainsKey($"{root}Prefabs/{go.name}.prefab") ||
+                         (mesh && AssetDatabase.GetAssetPath(mesh).StartsWith(root, StringComparison.Ordinal)))
+                    Fail($"프리팹 연결 누락 ({mesh?.name})");
                 var scale = t.lossyScale;
                 if (!(scale.x > 0 && box.bounds.max.y < 4.6f &&
                       Mathf.Approximately(scale.x, scale.y) && Mathf.Approximately(scale.x, scale.z) &&
@@ -108,7 +113,7 @@ namespace ShampooFairy.Mvp.Editor
             }
 
             foreach (var entry in counts.Where(p => p.Value == 0)) errors.Add($"미배치 {entry.Key}");
-            var summary = $"FairyFurniture {counts.Count(p => p.Value > 0)}/17종, 연결 {counts.Values.Sum()}개, " +
+            var summary = $"가구 {items.Length}개, FairyFurniture {counts.Count(p => p.Value > 0)}/17종, 연결 {counts.Values.Sum()}개, " +
                           $"충돌 검사 {checkedBoxes.Count}개, 오류 {errors.Count}건";
             var report = new[] { summary }.Concat(counts.OrderBy(p => p.Key)
                 .Select(p => $"{Path.GetFileNameWithoutExtension(p.Key)} {p.Value}")).Concat(errors);

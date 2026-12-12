@@ -15,7 +15,7 @@ namespace ShampooFairy.Mvp
             Join, Rejected, Lobby, Prefer, Start, Input, State, Bot, Notice, Effect, Heartbeat, Hit, Bubble
         }
 
-        private const uint Protocol = 0x364E4653; // SFN6: 16-bit input flags for independent movement basis and bomb.
+        private const uint Protocol = 0x374E4653; // SFN7: all peers must share the v26 furniture and navigation grid.
         private readonly MvpMatch match;
         private ManorWire wire;
         private readonly Dictionary<int, double> heard = new();

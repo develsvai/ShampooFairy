@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using UnityEditor;
 using UnityEngine;
@@ -36,183 +38,159 @@ namespace ShampooFairy.Mvp.Editor
             foreach(var c in item.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
         }
 
-        static void Block(Transform parent,Bounds b)
+        // The layout is the JSON payload from the browser editor, never executable JS.
+        [Serializable] sealed class Layout
         {
-            var t=Group("Footprint",parent);
-            t.position=new Vector3(b.center.x,0,b.center.z);
-            t.gameObject.layer=8;
-            var box=t.gameObject.AddComponent<BoxCollider>();
-            box.center=Vector3.up*.8f;
-            box.size=new Vector3(b.size.x,1.6f,b.size.z);
+            public int version;
+            public Entry[] items;
         }
 
-        static Bounds Item(string name,float col,float row,float width,int yaw=0,string color=null,float lift=0)
+        [Serializable] sealed class Entry
         {
-            var file=$"Assets/ThirdParty/KenneyFurniture/Models/{name}.fbx";
-            var g=Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(file));
-            g.name=name;
-            g.transform.SetParent(decor,false);
-            g.transform.localScale*=width/Measure(g).size.x;
-            g.transform.rotation=Quaternion.Euler(0,yaw,0);
-            var b=Measure(g);
-            g.transform.position+=Point(col,row)+Vector3.up*lift-new Vector3(b.center.x,b.min.y,b.center.z);
-            Surface(g,color??Accent[(int)(row+col)%5]);
-            b=Measure(g);
-            if(lift==0 && !name.StartsWith("rug")) Block(decor,b);
-            return b;
+            public string uid, stageId, type;
+            public float x, y, size;
+            public int direction;
         }
 
-        const string FurniturePath = "Assets/FairyFurniture/Prefabs/";
+        // Same order as MvpManor.Names. The web plan is 3000 x 2000, north at the top.
+        static readonly string[] StageIds = {
+            "r18", "r19", "r20", "r22", "r23", "r24", "r25",
+            "r01", "r02", "r03", "r04", "r05", "r06", "r07",
+            "r08", "r09", "r10", "bath", "r27", "r28", "r29", "r31",
+            "r11", "r12", "r13", "r14", "r15", "deck16", "deck17", "deck26"
+        };
+        static readonly int[] Yaw = { 0, 180, -90, 90 };
+        const float PixelsPerCell = 50;
+        const float MetresPerPixel = MvpGrid.CellSize / PixelsPerCell;
 
-        // Keep the author's mesh, palette and single box collider on a connected prefab.
-        // The local origin is on the floor and the front faces -Z (toward increasing rows).
-        static Bounds Place(string name, float col, float row, int yaw = 0, float scale = 2.1f)
+        static GameObject ModelFor(string type)
         {
-            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(FurniturePath + name + ".prefab");
-            if (!prefab) throw new InvalidOperationException("Missing FairyFurniture prefab " + name);
-            var item = (GameObject)PrefabUtility.InstantiatePrefab(prefab, decor);
-            var t = item.transform;
-            t.localScale = Vector3.one * scale;
-            t.SetPositionAndRotation(Point(col, row), Quaternion.Euler(0, yaw, 0));
-            item.layer = 8;
-            PrefabUtility.RecordPrefabInstancePropertyModifications(item);
-            PrefabUtility.RecordPrefabInstancePropertyModifications(t);
-            return item.GetComponent<MeshRenderer>().bounds;
+            var item = ExtraFurniture(type);
+            if (item) return item;
+            string model = type switch
+            {
+                "potted_plant" => "pottedPlant",
+                "coffee_table" => "tableCoffee",
+                "kitchen_sink" => "kitchenSink",
+                "stove" => "kitchenStove",
+                "toilet" => "toilet",
+                _ => null
+            };
+            if (model != null)
+            {
+                var root = Group(model, decor);
+                var source = AssetDatabase.LoadAssetAtPath<GameObject>(
+                    $"Assets/ThirdParty/KenneyFurniture/Models/{model}.fbx");
+                var child = Object.Instantiate(source, root, false);
+                Surface(child, type == "potted_plant" ? "46B783" : "FFCB69");
+                return root.gameObject;
+            }
+
+            var name = string.Concat(type.Split('_').Select(word => char.ToUpperInvariant(word[0]) + word.Substring(1)));
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/FairyFurniture/Prefabs/{name}.prefab");
+            if (!prefab) throw new InvalidOperationException("Unknown furniture type " + type);
+            return (GameObject)PrefabUtility.InstantiatePrefab(prefab, decor);
         }
 
-        static void Furnish()
+        // Convert measured geometry into a floor rectangle, including a little space for trim.
+        static Rect Footprint(Vector3 at, Vector3 size, float pad = 0) =>
+            new Rect(at.x - size.x / 2 - pad, at.z - size.z / 2 - pad, size.x + 2 * pad, size.z + 2 * pad);
+
+        static bool InsideRoom(Rect rect, int room)
         {
+            const float trim = .23f;
+            int left = Mathf.FloorToInt((rect.xMin + MvpGrid.HalfWidth - trim) / MvpGrid.CellSize);
+            int right = Mathf.FloorToInt((rect.xMax + MvpGrid.HalfWidth + trim) / MvpGrid.CellSize);
+            int top = Mathf.FloorToInt((MvpGrid.HalfDepth - rect.yMax - trim) / MvpGrid.CellSize);
+            int bottom = Mathf.FloorToInt((MvpGrid.HalfDepth - rect.yMin + trim) / MvpGrid.CellSize);
+            for (int y = top; y <= bottom; y++)
+            for (int x = left; x <= right; x++)
+                if (RoomIndex(x, y) != room) return false;
+            return true;
+        }
+
+        static void Furnish(Vector3 fairySpawn, Vector3 virusSpawn)
+        {
+            const string path = "Assets/MVP/Editor/FurnitureLayout.json";
+            var layout = JsonUtility.FromJson<Layout>(AssetDatabase.LoadAssetAtPath<TextAsset>(path).text);
+            if (layout.version != 1 || layout.items == null || layout.items.Length == 0)
+                throw new InvalidOperationException("Invalid furniture layout " + path);
+
             var container = decor;
-            void Room(int index) => decor = Group(Names[index], container);
-            void Plant(float x, float y) => Item("pottedPlant", x, y, 1.5f, 0, "46B783");
-            void Books(float x, float y, int yaw = 180)
+            var rooms = Names.Select(name => Group(name, container)).ToArray();
+            var taken = new List<Rect>();
+            // Leave both lanes of each door open, plus the two starting formations.
+            foreach (var sill in architecture.GetComponentsInChildren<Renderer>().Where(r => r.name == "Brass sill"))
             {
-                Place("Bookshelf", x, y, yaw);
-                var stand = Place("Nightstand", x+1.5f, y, yaw);
-                Item("books", x+1.5f, y, .9f, yaw, "F57870", stand.max.y);
+                var b = sill.bounds;
+                taken.Add(Footprint(b.center, Vector3.Max(b.size, Vector3.one * 2.6f)));
             }
-            void Bed(int id, float x, float y, string accent)
-            {
-                Room(id);
-                Place("Bed", x, y, 0, 2.3f);
-                var cabinet = Place("Nightstand", x+1.65f, y-1.05f);
-                Item("lampRoundTable", x+1.65f, y-1.05f, .82f, 0, "FFCB69", cabinet.max.y);
-                Item("rugRounded", x+.65f, y+2.25f, 3.4f, 0, accent);
-            }
-            void Work(int id, float x, float y)
-            {
-                Room(id);
-                var desk = Place("Desk", x, y);
-                Item("laptop", x, y, 1.12f, 0, "5382AC", desk.max.y);
-                Place("Chair", x, y+1.1f, 180);
-                Place("FloorLamp", x-1.65f, y);
-            }
-            void Kitchen(int id, float x, float y, bool alongWest = false)
-            {
-                Room(id);
-                int yaw = alongWest ? -90 : 0;
-                float X(float d) => alongWest ? x : x+d;
-                float Y(float d) => alongWest ? y-d : y;
-                Place("Fridge", x, y, yaw);
-                Item("kitchenStove", X(1.13f), Y(1.13f), 1.72f, yaw);
-                var counter = Place("KitchenCounter", X(2.95f), Y(2.95f), yaw);
-                Item("kitchenCoffeeMachine", X(3.56f), Y(3.56f), .86f, yaw, "F16D6A", counter.max.y);
-                Item("kitchenSink", X(4.79f), Y(4.79f), 1.75f, yaw);
-            }
-            void DiningSet(float x, float y)
-            {
-                Place("DiningTable", x, y);
-                Place("Chair", x, y-1.55f);
-                Place("Chair", x, y+1.55f, 180);
-                Place("Chair", x-1.55f, y, -90);
-                Place("Chair", x+1.55f, y, 90);
-            }
-            void ReadingNook(float x, float y)
-            {
-                Place("Sofa", x, y, 0, 2.28f);
-                var table = Item("tableCoffee", x, y+1.75f, 2.45f);
-                Item("books", x+.28f, y+1.75f, .86f, 0, "F57870", table.max.y);
-                Place("FloorLamp", x+2.13f, y);
-            }
+            for (int i = 0; i < 8; i++)
+                taken.Add(Footprint(fairySpawn + MvpMatch.FairySlot(i), Vector3.one * 1.1f));
+            taken.Add(Footprint(virusSpawn, Vector3.one * 1.1f));
+            taken.Add(Footprint(MvpGrid.Center(MvpGrid.Cell(virusSpawn + Vector3.forward * 2)), Vector3.one * 1.1f));
 
-            Room(0);
-            ReadingNook(7.5f,7.15f);
-            Place("Armchair",5.25f,9.55f,-90);
-            Place("Armchair",9.75f,9.55f,90);
-            Item("rugRound",7.5f,9.5f,5,0,"C4779D");
-            Plant(19,7); Place("Sofa",14.6f,7.05f);
-            Item("rugRound",15.6f,9.8f,5,0,"C4779D");
-            Item("coatRackStanding",12.25f,13.75f,1.45f);
-            Place("Bookshelf",19.25f,9.2f,90);
-
-            Room(1);
-            Place("Wardrobe",7.98f,17.4f,90);
-            Place("Wardrobe",5.45f,19,180);
-            Room(2); Plant(14,14); Plant(19,14); Plant(19,19); Plant(14,19);
-            Place("Bench",16.5f,19.2f,180);
-            Bed(3,6.4f,22.3f,"799BDB"); Plant(12,26.95f); Books(6,28);
-            Room(4); ReadingNook(16,21.12f); Plant(14,26);
-            Kitchen(5,4.93f,30);
-            Work(6,15.6f,28.25f); Plant(19,33);
-
-            Room(7);
-            foreach (float x in new[] {21.3f,22.6f,23.9f}) Place("ArcadeCabinet",x,3.15f);
-            var tv = Item("cabinetTelevision",27,3.3f,4.6f);
-            Item("televisionModern",27,3.3f,3.4f,0,"465574",tv.max.y);
-            Item("rugRectangle",26.9f,5.4f,4.3f,0,"EE9463");
-            Place("Armchair",26.2f,6.55f,180); Place("Armchair",27.78f,6.55f,180);
-            Room(8); ReadingNook(34,3.25f); Plant(31,3); Plant(39,3);
-            Room(9); Place("Bench",28,9.8f); Plant(30,9.9f);
-            Kitchen(10,20.96f,18.95f,true);
-            Room(11);
-            DiningSet(30.75f,16.55f); DiningSet(36.2f,16.55f);
-            Plant(28,14); Plant(39,14); Place("Bookshelf",38.55f,19.3f,180);
-
-            Bed(12,43.6f,5,"F28D6F"); Plant(50,8);
-            Place("Wardrobe",48.7f,4.05f);
-            Room(13); Books(53,2,0); Plant(58,2);
-            foreach (float x in new[] {55.96f,57.2f}) Place("Crate",x,3.55f);
-            Place("Crate",57.2f,4.75f);
-            Room(14); Place("Bench",44.25f,9.8f); Plant(46.1f,9.9f);
-            Plant(47.72f,14.35f); Place("FloorLamp",50.36f,15.1f);
-            Bed(15,42.15f,15.3f,"4DC4A4"); Plant(46,19);
-            Room(16); Place("Bed",55.75f,16.3f,90); Plant(58,19);
-
-            Room(17);
-            const float bathScale = 2.58f;
-            Place("Bathtub",57.3f,11.45f,90,bathScale);
-            // Keep the second rank of fairy spawns clear of the vanity doors.
-            Place("BathroomVanity",52.52f,9.63f,0,1.95f);
-            Place("BathroomVanity",53.78f,9.63f,0,1.95f);
-            Item("rugRounded",54.5f,12.9f,4.5f,0,"41B7B8");
-            Plant(58,14);
-            Item("toilet",52,14,1.48f,180);
-            var drops = Group("Bath bubbles",decor);
-            for (int i=0; i<21; i++)
+            // Test the exact exported center first. Only move objects that cannot fit the
+            // snapped floor plan. Closest first, stable ties, 5 cm increments, up to two cells.
+            var offsets = (from y in Enumerable.Range(-60, 121)
+                           from x in Enumerable.Range(-60, 121)
+                           let d = x * x + y * y
+                           where d <= 3600 orderby d
+                           select new Vector3(x, 0, y) * .05f).ToArray();
+            var ids = new HashSet<string>();
+            var report = new List<string>();
+            foreach (var entry in layout.items)
             {
-                float diameter = .36f+.11f*(i%4);
-                var surface = Point(57.3f+Mathf.Sin(i*17)*.34f,10.43f+i*.101f)+Vector3.up*(.575f*bathScale);
-                Shape("Foam",drops,surface+Vector3.up*(diameter*.33f),
-                    Vector3.one*diameter,i%3==0?"AEEDFF":"F8FFFF",false,PrimitiveType.Sphere);
+                int room = Array.IndexOf(StageIds, entry.stageId);
+                if (room < 0 || string.IsNullOrEmpty(entry.uid) || !ids.Add(entry.uid) ||
+                    entry.direction < 0 || entry.direction >= Yaw.Length || !(entry.size > 0))
+                    throw new InvalidOperationException("Invalid furniture entry " + entry.uid);
+                decor = rooms[room];
+                var item = ModelFor(entry.type);
+                var t = item.transform;
+                var box = item.GetComponent<BoxCollider>();
+                if (!box)
+                {
+                    var geometry = Measure(item);
+                    box = item.AddComponent<BoxCollider>();
+                    box.center = geometry.center;
+                    box.size = geometry.size;
+                }
+                item.layer = 8;
+                var size = box.size;
+                // Layout size is the long dimension, not always the width (beds, lamps).
+                float scale = entry.size * MetresPerPixel / Mathf.Max(size.x, size.y, size.z);
+                var rotation = Quaternion.Euler(0, Yaw[entry.direction], 0);
+                var dims = entry.direction < 2 ? size : new Vector3(size.z, size.y, size.x);
+                float row = entry.y / PixelsPerCell;
+                // The Unity bathroom extends two cells farther south than the web plan.
+                // Keep the adjacent bedroom's north and south furniture on their own sides.
+                if (entry.stageId == "r10") row = Mathf.Lerp(15, 20, Mathf.InverseLerp(13, 20, row));
+                var target = Point(entry.x / PixelsPerCell, row);
+                bool placed = false;
+                foreach (var offset in offsets)
+                {
+                    var center = target + offset;
+                    var area = Footprint(center, dims * scale);
+                    if (!InsideRoom(area, room) || taken.Any(area.Overlaps)) continue;
+                    taken.Add(Footprint(center, dims * scale, .045f));
+                    t.localScale = Vector3.one * scale;
+                    t.SetPositionAndRotation(center + Vector3.up * (size.y * scale / 2) - rotation * (box.center * scale), rotation);
+                    if (PrefabUtility.IsPartOfPrefabInstance(item))
+                    {
+                        PrefabUtility.RecordPrefabInstancePropertyModifications(item);
+                        PrefabUtility.RecordPrefabInstancePropertyModifications(t);
+                    }
+                    if (offset != Vector3.zero)
+                        report.Add($"{entry.uid} {entry.stageId} {entry.type} {offset.magnitude:F2}m {offset:F2}");
+                    placed = true;
+                    break;
+                }
+                if (!placed) throw new InvalidOperationException($"Cannot fit {entry.uid} {entry.type} in {entry.stageId}");
             }
-            Room(18); Plant(20.9f,21); Plant(23.2f,31);
-            Place("Bench",23.25f,25,90);
-            Bed(19,26.75f,22.7f,"AF8FDE"); Books(25.5f,31);
-            Place("Armchair",31.5f,30,90); Place("Wardrobe",31.25f,21);
-            Work(20,35.5f,21.3f); Place("Bookshelf",34.16f,27.32f,180);
-            Place("Bookshelf",39.2f,24.5f,90);
-            Work(21,35.6f,32.2f);
-            Bed(22,42.5f,22,"AB80D9"); Plant(46,21);
-            Room(23); Plant(41.2f,31.2f); Plant(50,24); Place("Bench",48.95f,39.2f,180);
-            Item("rugRound",48.8f,29.9f,5.1f,0,"DC8960");
-            Bed(24,53.2f,22.3f,"F4A74B"); Item("bear",57.2f,22,1.52f); Books(56,28.8f);
-            Bed(25,42.5f,34,"7BAADA"); Plant(46,39);
-            Room(26); Item("washer",53,38.9f,2,180); Item("dryer",54.4f,38.9f,2,180);
-            Item("washerDryerStacked",57.6f,31.4f,2); Place("Crate",57.5f,36);
-            Room(27); Plant(5,2); Plant(19,2); Place("Bench",11,2);
-            Room(28); Place("Bench",1.75f,8,-90); Plant(1.8f,26);
-            Room(29); Place("Bench",10,36,180); Plant(19,36);
-            decor=container;
+            decor = container;
+            File.WriteAllLines("Logs/Manor-layout.txt", report);
+            Debug.Log($"FURNITURE_PLACED {ids.Count}, adjusted {report.Count}");
         }
 
         static void Garden()
