@@ -4,6 +4,8 @@ using System.Linq;
 using System.Threading;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEditor;
+using System.IO;
 using static ShampooFairy.Mvp.MvpGrid;
 using static ShampooFairy.Mvp.MvpManor;
 
@@ -11,6 +13,36 @@ namespace ShampooFairy.Mvp.Editor
 {
     public static partial class MvpValidation
     {
+        public static void ValidateLanInEditor(MvpMatch running)
+        {
+            match = running;
+            match.enabled = false;
+            Results.Clear();
+            var old = InputSystem.settings.editorInputBehaviorInPlayMode;
+            try
+            {
+                InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                keyboard = InputSystem.AddDevice<Keyboard>("LanChecks");
+                mouse = InputSystem.AddDevice<Mouse>("LanChecks");
+                CheckLan();
+            }
+            catch (Exception e) { Results.AppendLine(e.ToString()); Debug.LogException(e); }
+            finally
+            {
+                if (keyboard != null) InputSystem.RemoveDevice(keyboard);
+                if (mouse != null) InputSystem.RemoveDevice(mouse);
+                InputSystem.settings.editorInputBehaviorInPlayMode = old;
+                Directory.CreateDirectory("Logs");
+                File.WriteAllText("Logs/LAN-dimensions-validation.txt", Results.ToString());
+                Debug.Log(Results.ToString());
+                EditorApplication.isPlaying = false;
+                if (Application.isBatchMode)
+                {
+                    int exitCode = Results.ToString().Contains("MVP_LAN_OK") ? 0 : 1;
+                    EditorApplication.delayCall += () => EditorApplication.Exit(exitCode);
+                }
+            }
+        }
         // Independent world instances and real TCP connections on loopback. No simulated
         // transport, shared character references or copying state around the network layer.
         static void CheckLan()
@@ -96,6 +128,14 @@ namespace ShampooFairy.Mvp.Editor
                 }
                 Frame();
                 Wait(() => peer.Elapsed > 0, "initial snapshot");
+                match.SetView2D(false, false);
+                peer.SetView2D(true, false);
+                float began = match.Elapsed;
+                for (int i = 0; i < 4; i++) Frame(new ManorInput { Z = 1, Yaw = 90, Keys = ActionKey.ScreenAxes });
+                Require(virus.transform.position.z > start.z + 1 && Mathf.Abs(virus.transform.position.x - start.x) < .02f &&
+                    !match.FlatView && peer.FlatView && peer.Elapsed == match.Elapsed && match.Elapsed > began,
+                    "3D host and 2D guest share time and screen-axis movement over TCP");
+                virus.Teleport(start); Frame();
                 Require(!peer.ViewCamera.TryGetComponent<AudioListener>(out _) &&
                     peer.GetComponentsInChildren<AudioSource>().Length == 0,
                     "simulated peers do not add a second listener or song");
@@ -110,6 +150,16 @@ namespace ShampooFairy.Mvp.Editor
                 Frame();
                 Require(virus.Channeling && peer.Selected.Channeling && peer.PortalCharges == 3 && peer.Portals.Count == 3,
                     "remote portal creation, reservation, payment and countdown");
+                for (int i = 0; i < 8; i++)
+                {
+                    var selected = peer.Selected;
+                    float time = peer.Selected.ChannelElapsed;
+                    peer.SetView2D(!peer.FlatView, false);
+                    match.SetView2D(!match.FlatView, false);
+                    Require(peer.Selected == selected && peer.Selected.Channeling && peer.Selected.ChannelElapsed == time,
+                        "view toggle keeps the guest's in-progress channel " + i);
+                    Frame();
+                }
                 match.MenuOpen = true;
                 for (int i=0; i<202; i++) Frame();
                 match.MenuOpen = false;
@@ -134,10 +184,12 @@ namespace ShampooFairy.Mvp.Editor
                 fairy.Teleport(start);
                 match.Selected.Teleport(start + Vector3.right * 3);
                 Frame();
+                match.SetView2D(false, false);
+                peer.SetView2D(true, false);
                 Frame(new ManorInput { Yaw = 90, Keys = ActionKey.Skill });
                 Frame();
                 Require(match.FoamOnScreen && peer.Actors.Last().Hits == 1 && peer.Selected.SkillRemaining > 0,
-                    "guest shampoo affects the host, cooldown and hit replicate");
+                    "2D fairy shampoo hits 3D virus; cooldown, blindness and hit replicate");
                 Require(peer.HitMarkerRemaining > 0 && !peer.HitMarkerSuppressed && match.HitMarkerRemaining == 0,
                     "ordinary Q hit is confirmed only to the attacking guest");
                 var sources = match.GetComponentsInChildren<AudioSource>();
@@ -150,10 +202,10 @@ namespace ShampooFairy.Mvp.Editor
                     (start + Vector3.up * .48f)).eulerAngles;
                 for (int i=0; i<=20; i++)
                 {
-                    SetDevices(Key.Enter);
-                    var input = peer.ReadLanInput(.05f);
-                    input.Yaw = dir.y;
-                    input.Pitch = dir.x;
+                    // Exercise transport with explicit commands; device sampling has its own
+                    // play-mode checks and must not depend on this editor menu retaining focus.
+                    var input = new ManorInput { Yaw = dir.y, Pitch = dir.x,
+                        Keys = ActionKey.ScreenAxes | ActionKey.Hold | (i == 0 ? ActionKey.Press : 0) };
                     Frame(input);
                     if (i == 2) Require(sources.Count(s => s.clip && s.clip.name == "Spray" && s.volume > 0) == 1,
                         "one nearby guest stream audible on host");

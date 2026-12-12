@@ -310,7 +310,7 @@ namespace ShampooFairy.Mvp
             try
             {
                 if (Utf8.GetByteCount(room) > MaxTitle) return;
-                beacon[0] = (byte)'S'; beacon[1] = (byte)'F'; beacon[2] = (byte)'M'; beacon[3] = 2;
+                beacon[0] = (byte)'S'; beacon[1] = (byte)'F'; beacon[2] = (byte)'M'; beacon[3] = 4;
                 beacon[4] = (byte)humans;
                 beacon[5] = playing ? (byte)1 : (byte)0;
                 int size = 6 + Utf8.GetBytes(room, 0, room.Length, beacon, 6);
@@ -333,7 +333,7 @@ namespace ShampooFairy.Mvp
                     if (!udp.Poll(0, SelectMode.SelectRead)) return;
                     int n = udp.ReceiveFrom(beacon, ref source);
                     if (n < 7 || n > 6 + MaxTitle || beacon[0] != 'S' || beacon[1] != 'F' ||
-                        beacon[2] != 'M' || beacon[3] != 2 || beacon[4] < 1 || beacon[4] > 10 ||
+                        beacon[2] != 'M' || beacon[3] != 4 || beacon[4] < 1 || beacon[4] > 10 ||
                         beacon[5] > 1 || !(source is IPEndPoint endpoint) || !Local(endpoint.Address)) continue;
                     string name;
                     try { name = Utf8.GetString(beacon, 6, n - 6); }

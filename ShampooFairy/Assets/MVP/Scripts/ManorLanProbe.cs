@@ -12,6 +12,7 @@ namespace ShampooFairy.Mvp
     internal sealed class ManorLanProbe : MonoBehaviour
     {
         private static bool host, jumped, cast, paused;
+        private static bool capture;
         private float deadline;
         private string directory;
         private MvpMatch game;
@@ -21,15 +22,19 @@ namespace ShampooFairy.Mvp
         {
             var args = Environment.GetCommandLineArgs();
             host = args.Contains("-manorHost");
+            capture = !args.Contains("-manorNoCapture");
             if (host || args.Contains("-manorGuest"))
                 UnityEngine.Object.FindAnyObjectByType<MvpMatch>().gameObject.AddComponent<ManorLanProbe>();
         }
 
         public static ManorInput Controls(MvpMatch m)
         {
+            bool flat = host ? ((int)m.Elapsed % 2 == 1) : ((int)m.Elapsed % 2 == 0);
+            if (m.FlatView != flat) m.SetView2D(flat, false);
             var input = new ManorInput { Yaw = host ? 270 : 90, Pitch = m.Elapsed < 1.5f ? 4 : 7 };
+            if (flat) input.Keys |= ActionKey.ScreenAxes;
             if (host) return input;
-            if (m.Elapsed < .5f) input.Z = 1;
+            if (m.Elapsed < .5f) { if (flat) input.X = 1; else input.Z = 1; }
             if (!jumped && m.Elapsed > .12f) { input.Keys |= ActionKey.Jump; jumped = true; }
             if (!cast && m.Elapsed > .85f) { input.Keys |= ActionKey.Skill; cast = true; }
             if (!paused && m.Elapsed > 3.25f) { input.Keys |= ActionKey.Open; paused = true; }
@@ -48,7 +53,7 @@ namespace ShampooFairy.Mvp
             deadline = Time.realtimeSinceStartup + 45;
             directory = Path.GetDirectoryName(Application.consoleLogPath);
             var lan = game.Lan;
-            while (!UnityEngine.Rendering.SplashScreen.isFinished) yield return null;
+            while (capture && !UnityEngine.Rendering.SplashScreen.isFinished) yield return null;
             yield return new WaitForSecondsRealtime(.5f);
             if (host)
             {
@@ -58,7 +63,7 @@ namespace ShampooFairy.Mvp
                 Debug.Log("PROBE_HOST_READY " + lan.Status);
                 while (lan.Humans != 2) yield return null;
                 yield return new WaitForSecondsRealtime(1.3f);
-                yield return new WaitForEndOfFrame();
+                if (capture) yield return new WaitForEndOfFrame();
                 yield return Shot("lobby");
                 lan.StartGame();
                 var origin = MvpManor.Point(32.5f, 11.5f);
@@ -68,7 +73,7 @@ namespace ShampooFairy.Mvp
             else
             {
                 while (!lan.Rooms.Any(r => r.Ip == "127.0.0.1" && r.Name == "거품 파티")) yield return null;
-                yield return new WaitForEndOfFrame();
+                if (capture) yield return new WaitForEndOfFrame();
                 yield return Shot("found");
                 lan.Join("포도", "127.0.0.1");
                 while (lan.Stage != LanStage.Lobby) yield return null;
@@ -94,7 +99,7 @@ namespace ShampooFairy.Mvp
                 if (!host && game.Elapsed > 1.75f && !captured)
                 {
                     captured = true;
-                    yield return new WaitForEndOfFrame();
+                    if (capture) yield return new WaitForEndOfFrame();
                     yield return Shot("game");
                 }
                 if (host && !placed && game.Elapsed > 2.65f)
@@ -118,7 +123,7 @@ namespace ShampooFairy.Mvp
             var ok = air && skill && moved && hit && checkedPause && game.Actors[0].Energy < 59 && game.Grid.InfectionScore > 0 &&
                 game.Actors.Count(a => a.Human) == 2 && lan.Stage == LanStage.Game;
             Debug.Log($"PROBE_DONE success={ok} host={host} jump={air} move={moved} skill={skill} " +
-                $"hit={hit} paused={checkedPause} energy={game.Actors[0].Energy} infected={game.Grid.InfectionScore} elapsed={game.Elapsed}");
+                $"hit={hit} paused={checkedPause} flat={game.FlatView} energy={game.Actors[0].Energy} infected={game.Grid.InfectionScore} elapsed={game.Elapsed}");
             if (host) yield return new WaitForSecondsRealtime(1);
             Application.Quit(ok ? 0 : 1);
         }
@@ -126,6 +131,7 @@ namespace ShampooFairy.Mvp
         private bool captured;
         private IEnumerator Shot(string label)
         {
+            if (!capture) yield break;
             yield return new WaitForEndOfFrame();
             var tex = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
             tex.ReadPixels(new Rect(0, 0, tex.width, tex.height), 0, 0);

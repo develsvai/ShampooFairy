@@ -39,6 +39,10 @@ namespace ShampooFairy.Mvp
         private static Rect Player => new Rect(20, H - 118, 276, 98);
         private static Rect Controls => new Rect(W / 2 - 364, H - 102, 728, 82);
         private static Rect Options => new Rect(W - 214, H - 75, 194, 55);
+        internal const float FlatZoom = 37;
+        internal static Vector3 FlatPointerWorld(Vector2 mouse, Vector3 center) => new Vector3(
+            center.x + (mouse.x / Scale - W / 2) / FlatZoom, 0,
+            center.z + (mouse.y / Scale - H / 2) / FlatZoom);
 
         public static bool BlocksWorldInput(Vector2 mouse)
         {
@@ -59,6 +63,7 @@ namespace ShampooFairy.Mvp
         {
             if (font != null) Destroy(font);
             if (terrain != null) Destroy(terrain);
+            if (virusFloor != null) Destroy(virusFloor);
         }
 
         private void OnGUI()
@@ -69,6 +74,7 @@ namespace ShampooFairy.Mvp
             GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1));
             try
             {
+                if (match.Running && match.FlatView) DrawVirusDimension();
                 if (match.Lan != null && DrawLan()) return;
                 if (match.Grid == null || match.Settings == null) return;
                 var settings = match.MenuOpen || !match.Running;
@@ -126,7 +132,7 @@ namespace ShampooFairy.Mvp
             {
                 var r = new Rect(W / 2 - 157, 106, 314, 34);
                 Fill(r, Panel, 17);
-                Center(r.x, r.y, r.width, r.height, "전술 지도   ·   C 키로 1인칭 복귀", 16, Mint);
+                Center(r.x, r.y, r.width, r.height, match.FlatView ? "전술 지도   ·   C 키로 2D 복귀" : "전술 지도   ·   C 키로 1인칭 복귀", 16, Mint);
             }
             else if (match.FirstPerson && !match.Captured && actor.Alive && !actor.Channeling)
             {
@@ -166,7 +172,7 @@ namespace ShampooFairy.Mvp
             var x = Player.x + 16;
             var y = Player.y + 9;
             Card(Player);
-            if ((match.FirstPerson || match.FoamOnScreen) && actor.Alive)
+            if ((match.FirstPerson || match.FlatView || match.FoamOnScreen) && actor.Alive)
             {
                 if (actor.IsVirus) DrawHealth(actor, x + 24, Player.y - 9);
                 var status = match.FoamOnScreen ? $"거품 {actor.BlindRemaining:0.0}초" :
@@ -199,8 +205,8 @@ namespace ShampooFairy.Mvp
             Card(Controls);
             if (match.Overview)
             {
-                Key(x, y, "C", "1인칭 복귀");
-                if (!LanGame) Key(x + 152, y, "Tab", "팀 전환", 48);
+                Key(x, y, "C", match.FlatView ? "2D 복귀" : "1인칭 복귀");
+                if (!LanGame) Key(x + 152, y, "T", "팀 전환", 48);
                 else Label(x + 152, y, 168, 28, "실시간 대전", 16, Mint, true);
                 Label(x + 330, y, 366, 28, "지도에서는 이동과 스킬을 사용할 수 없어요.", 16, Soft);
             }
@@ -229,11 +235,8 @@ namespace ShampooFairy.Mvp
                 DrawLanControls(actor, x, y + 35);
                 return;
             }
-            Label(x, y + 35, 570, 26, match.Overview ?
-                "1 샴푸     2 린스     3 비누     4 락스            지도에서도 경기는 계속됩니다" :
-                !actor.IsVirus && actor.Role == 3 ? "Q 직격 제압     E / 좌클릭 포탈 봉쇄     Tab 팀 전환     1~4 요정 전환" :
-                !actor.IsVirus ? $"Q {Skills[actor.Role]}     E 포탈 {match.Settings.portalPauseSeconds:0}초 정지     Tab 팀 전환     1~4 요정 전환" :
-                "마우스 시점     Tab 팀 전환     1 샴푸    2 린스    3 비누    4 락스    Q 스킬", 15, Soft);
+            Label(x, y + 35, 570, 26, $"Tab  {(match.FlatView ? "2D → 3D" : "3D → 2D")}    T 팀 전환    1~4 요정    " +
+                (match.Playing2D && !actor.IsVirus ? "마우스 조준 · Q 스킬" : "Q 스킬 · E 포탈"), 15, Soft);
             Right(x + 574, y + 35, 122, 26, match.BotsEnabled ? "B  봇 작동 중" : "B  봇 정지", 15, match.BotsEnabled ? Mint : Gold);
         }
 
@@ -246,6 +249,7 @@ namespace ShampooFairy.Mvp
 
         private void DrawWorld(MvpActor actor)
         {
+            if (match.FlatView) return;
             if (match.FoamOnScreen) return;
             foreach (var p in match.Portals)
             {
@@ -552,7 +556,7 @@ namespace ShampooFairy.Mvp
             Card(new Rect(x - 30, y - 26, 640, 712));
             Bottle(x + 26, y + 33, Mint);
             Label(x + 60, y, 380, 40, "샴푸요정   /   버블 저택", 26, Color.white, true);
-            Label(x + 61, y + 38, 520, 26, "나머지 캐릭터는 봇이 맡아요. 요정 4명당 바이러스 1명을 추천해요.", 15, Soft);
+            DrawViewChoice(x + 60, y + 42, 520);
             if (match.Lan != null)
             {
                 if (Button(new Rect(x + 460, y, 120, 36), "LAN 홈", false)) { match.Lan.Leave(); return; }
@@ -632,6 +636,14 @@ namespace ShampooFairy.Mvp
             if (!Mathf.Approximately(current, value)) match.MouseSensitivity = value;
             DrawSliderTrack(track, Mathf.InverseLerp(min, max, match.MouseSensitivity), Mint);
             Center(x + 396, y, 72, 38, $"{match.MouseSensitivity:0.000}", 17, Mint);
+        }
+
+        private void DrawViewChoice(float x, float y, float width = 580)
+        {
+            Label(x, y, 114, 34, "내 시점 · Tab", 16, Soft, true);
+            float half = (width - 124) / 2;
+            if (Button(new Rect(x + 120, y, half - 4, 34), "2D", match.FlatView)) match.SetView2D(true);
+            if (Button(new Rect(x + 124 + half, y, half - 4, 34), "3D 1인칭", !match.FlatView)) match.SetView2D(false);
         }
 
         private int Stepper(float x, float y, string label, int value, int min, int max)

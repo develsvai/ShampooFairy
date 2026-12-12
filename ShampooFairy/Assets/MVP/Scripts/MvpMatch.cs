@@ -88,6 +88,12 @@ namespace ShampooFairy.Mvp
         private MvpActor lastFairy, lastVirus;
         private readonly List<(Transform root, float end)> effects = new List<(Transform,float)>();
 
+        // Read-only presentation access. Both dimensions consume the same clipped effects.
+        internal LineRenderer EffectBeam => beam;
+        internal MvpShampooBurst EffectShampoo => shampooBurst;
+        internal IReadOnlyList<(Transform root, float end)> EffectPulses => effects;
+        internal MvpSpray EffectWater(MvpActor actor) => actor == Selected ? spray : actor.Pump.RemoteWater;
+
         private void Awake()
         {
             if (Settings == null || !Settings.HasModels || ViewCamera == null || PortalPoints == null || PortalPoints.Length == 0)
@@ -101,6 +107,7 @@ namespace ShampooFairy.Mvp
             Art = new MvpVisuals(Settings);
             Sound = new ManorSound(this);
             MouseSensitivity = Settings.mouseSensitivity;
+            viewMode = Mathf.Clamp(PlayerPrefs.GetInt("Manor.View2D", -1), -1, 1);
             if (AutoStart) BeginRound(4, 1, 3, 5, 0);
             else MenuOpen = true;
             if (!Application.isBatchMode)

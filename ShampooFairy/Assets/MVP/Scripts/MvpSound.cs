@@ -40,7 +40,7 @@ namespace ShampooFairy.Mvp
         private float Nearby(Vector3 position, float range, out float pan)
         {
             var offset = MvpActor.Flat(position - Selected.transform.position);
-            pan = Mathf.Clamp(Vector3.Dot(offset, Selected.transform.right) / 6f, -.78f, .78f);
+            pan = Mathf.Clamp((FlatView ? offset.x : Vector3.Dot(offset, Selected.transform.right)) / 6f, -.78f, .78f);
             return Mathf.Clamp01(1 - offset.sqrMagnitude / (range * range));
         }
 

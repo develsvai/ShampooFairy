@@ -16,6 +16,8 @@ v17의 정화 효과에 [vinish.dev의 Waterfall Loop와 Water Splash](https://v
 
 ## 사용자 제공 자료
 
+2026-12-13 차원 실험에서는 사용자 지정 `Downloads/cartoon-manor-v28/assets`의 `fairy.png`, `phantom.png`, 포탈 2장, 감염체 앞면, 보급품 2장, 가구 방향 시트 17장을 `Assets/MVP/Resources/Virus2D`에 원본 그대로 복사했다. `furniture-direction-data.js`의 픽셀 영역을 `MvpVirusArt.cs`에 기록해 런타임에 잘라 표시한다. 원본 웹 폴더는 수정하지 않았다. 2D 바닥과 벽은 Unity의 방 배치 및 충돌체를 바탕으로 그리며 v28의 배경 이미지나 서버 코드는 포함하지 않는다.
+
 v14에서는 [FairyModels](FairyModels.md) 중 Phantom, Fuzzy, PoisonVial, Shampoo, PortalActive, PortalInactive를 [게임 역할에 연결](mvp.md#캐릭터와-보급품-포탈)했다. 원본 메시, Storybook 재질과 팔레트를 사용한다. 요정은 기존 고양이 모델을 유지한다.
 
 v13부터 [가구 17종](Furniture.md)은 프로젝트의 `ShampooFairy/Assets/FairyFurniture/Prefabs`를 직접 사용한다. 원본 프리팹과 재질을 유지하고 [방별 배치](mvp.md#가구-배치)를 씬에 저장했다.
