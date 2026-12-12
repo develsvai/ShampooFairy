@@ -1,0 +1,377 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using static ShampooFairy.Mvp.MvpGrid;
+using static ShampooFairy.Mvp.MvpManor;
+
+namespace ShampooFairy.Mvp.Editor
+{
+    public static partial class MvpValidation
+    {
+        // Independent world instances and real TCP connections on loopback. No simulated
+        // transport, shared character references or copying state around the network layer.
+        static void CheckLan()
+        {
+            var host = match.EnableLan();
+            var games = new List<MvpMatch> { match };
+            MvpMatch MakeClient()
+            {
+                var go = new GameObject("LAN test peer");
+                go.SetActive(false);
+                var world = go.AddComponent<MvpMatch>();
+                world.Settings = match.Settings;
+                world.ViewCamera = new GameObject("Guest camera").AddComponent<Camera>();
+                world.ViewCamera.transform.SetParent(go.transform, false);
+                world.ViewCamera.enabled = false;
+                world.PortalPoints = match.PortalPoints;
+                world.VirusSupplies = match.VirusSupplies;
+                world.FairySupplies = match.FairySupplies;
+                world.FairySpawn = match.FairySpawn;
+                world.VirusSpawn = match.VirusSpawn;
+                world.AutoStart = false;
+                go.SetActive(true);
+                world.enabled = false;
+                world.EnableLan();
+                games.Add(world);
+                return world;
+            }
+
+            void Wait(Func<bool> done, string reason, double timeout = 3)
+            {
+                var deadline = Time.realtimeSinceStartupAsDouble + timeout;
+                do
+                {
+                    foreach (var game in games) game.Lan.Poll();
+                    if (done()) return;
+                    Thread.Sleep(1);
+                } while (Time.realtimeSinceStartupAsDouble < deadline);
+                throw new InvalidOperationException(reason + " | " + string.Join(", ", games.Select(
+                    g => $"{g.Lan.Stage}/{g.Lan.Humans} {g.Lan.Status}")));
+            }
+
+            try
+            {
+                host.Host("방장", "물방울");
+                var peer = MakeClient();
+                var client = peer.Lan;
+                Require(host.IsHost && host.Humans == 1 && host.Players.Count == 5,
+                    "host with four bots in the minimum five-seat room " + host.Status);
+                Wait(() => client.Rooms.Any(x => x.Name == "물방울"), "discover host via UDP");
+                Require(client.Rooms.Any(x => x.Name == "물방울" && x.Humans == 1 && !x.Playing),
+                    "UDP room discovery with name, population and availability");
+                client.Join("친구", "127.0.0.1");
+                Wait(() => client.Stage == LanStage.Lobby && client.Humans == 2, "join over TCP");
+                client.Prefer(4);
+                host.Prefer(0);
+                host.Configure(2, 4);
+                Wait(() => client.Players.Last().Id == client.Me && client.Portals == 2 &&
+                    client.Charges == 4 && client.Players[0].Id == 0, "lobby roles");
+                client.StartGame();
+                client.Configure(10, 9);
+                Require(client.Stage == LanStage.Lobby && client.Portals == 2 && client.Players.Count(s => s.Id < 0) == 3,
+                    "guest cannot launch or configure, two players receive three bots");
+                host.StartGame();
+                Wait(() => client.Stage == LanStage.Game, "guest receives start");
+                Require(peer.Selected.IsVirus && !match.Selected.IsVirus && peer.Seed == match.Seed &&
+                    peer.Actors.Count == 5 && match.Actors.Count(a => a.Human) == 2,
+                    "seed, 4:1 roles and independent control");
+                var virus = match.Actors.Last();
+                var start = Point(32.5f, 11.5f);
+                virus.Teleport(start);
+                match.BotsEnabled = false;
+                LanSeat Remote() => host.Players.First(p => p.Id == client.Me);
+                void Frame(ManorInput remote = default, ManorInput local = default)
+                {
+                    int previous = Remote().Sequence;
+                    client.Step(.05f, remote);
+                    Wait(() => Remote().Sequence > previous, "receive input");
+                    host.Step(.05f, local);
+                    Wait(() => peer.Elapsed == match.Elapsed || client.Stage != LanStage.Game, "receive world");
+                    if (client.Stage != LanStage.Game) throw new InvalidOperationException(client.Status);
+                    match.UpdateSound(.05f);
+                    peer.UpdateSound(.05f);
+                }
+                Frame();
+                Wait(() => peer.Elapsed > 0, "initial snapshot");
+                Require(!peer.ViewCamera.TryGetComponent<AudioListener>(out _) &&
+                    peer.GetComponentsInChildren<AudioSource>().Length == 0,
+                    "simulated peers do not add a second listener or song");
+                for (int i=0; i<5; i++)
+                    Frame(new ManorInput { Z = 1, Yaw = 90, Keys = i == 0 ? ActionKey.Jump : 0 });
+                Require(virus.transform.position.x > start.x + 1 && virus.Airborne && peer.Selected.Airborne,
+                    "remote movement and jump reach host");
+                for (int i=0; i<18; i++) Frame();
+                var free = match.PortalPoints.First(p => match.Portals.All(q => Vector3.Distance(q.Position,p)>6));
+                virus.Teleport(free);
+                Frame(new ManorInput { Keys = ActionKey.Create });
+                Frame();
+                Require(virus.Channeling && peer.Selected.Channeling && peer.PortalCharges == 3 && peer.Portals.Count == 3,
+                    "remote portal creation, reservation, payment and countdown");
+                match.MenuOpen = true;
+                for (int i=0; i<202; i++) Frame();
+                match.MenuOpen = false;
+                Wait(() => peer.Portals.Last().Active, "portal activation");
+                Require(match.Portals.Last().Active && peer.Grid.InfectionScore > 0 &&
+                    peer.Grid.InfectionLevel.SequenceEqual(match.Grid.InfectionLevel) &&
+                    peer.Bugs.Select(b => b.Id).SequenceEqual(match.Bugs.Select(b => b.Id)),
+                    "opening continues through host menu, live swarm and all 9600 infection levels agree");
+                var late = MakeClient();
+                late.Lan.Join("늦은 참가", "127.0.0.1");
+                Wait(() => late.Lan.Stage == LanStage.Home, "in-progress join");
+                Require(late.Lan.Status.Contains("시작") && host.Humans == 2, "no mid-game join");
+                host.ReturnToLobby();
+                Wait(() => client.Stage == LanStage.Lobby, "return to lobby");
+                host.Prefer(4);
+                client.Prefer(0);
+                Wait(() => client.Players[0].Id == client.Me && host.Players.Last().Id == 0, "swap roles");
+                host.StartGame();
+                Wait(() => client.Stage == LanStage.Game, "rematch");
+                var fairy = match.Actors[0];
+                match.BotsEnabled = false;
+                fairy.Teleport(start);
+                match.Selected.Teleport(start + Vector3.right * 3);
+                Frame();
+                Frame(new ManorInput { Yaw = 90, Keys = ActionKey.Skill });
+                Frame();
+                Require(match.FoamOnScreen && peer.Actors.Last().Hits == 1 && peer.Selected.SkillRemaining > 0,
+                    "guest shampoo affects the host, cooldown and hit replicate");
+                Require(peer.HitMarkerRemaining > 0 && !peer.HitMarkerSuppressed && match.HitMarkerRemaining == 0,
+                    "ordinary Q hit is confirmed only to the attacking guest");
+                var sources = match.GetComponentsInChildren<AudioSource>();
+                Require(sources.Any(s => s.clip && s.clip.name == "Shampoo") &&
+                    sources.Any(s => s.clip && s.clip.name == "Hurt"),
+                    "host hears nearby guest shampoo cast and own impact");
+                var patch = InfectionCell(start + Vector3.right * 3);
+                match.Grid.Infect(Cell(InfectionCenter(patch)));
+                var dir = Quaternion.LookRotation(InfectionCenter(patch) + Vector3.up * .07f -
+                    (start + Vector3.up * .48f)).eulerAngles;
+                for (int i=0; i<=20; i++)
+                {
+                    SetDevices(Key.Enter);
+                    var input = peer.ReadLanInput(.05f);
+                    input.Yaw = dir.y;
+                    input.Pitch = dir.x;
+                    Frame(input);
+                    if (i == 2) Require(sources.Count(s => s.clip && s.clip.name == "Spray" && s.volume > 0) == 1,
+                        "one nearby guest stream audible on host");
+                }
+                SetDevices();
+                Require(sources.All(s => !s.clip || s.clip.name != "Spray" || s.volume == 0),
+                    "remote spray is silent after pump runs out");
+                Require(peer.Grid.InfectionLevel[patch] == 0 && match.CleanedCells > 0 && peer.CleanedCells == match.CleanedCells &&
+                    Mathf.Abs(fairy.Energy - 75.75f) < .01f, "guest holding Enter cleans on the host and costs a single dose");
+                int before = Remote().Sequence;
+                client.Step(.05f, default);
+                client.Step(.05f, new ManorInput { Yaw = dir.y, Pitch = dir.x, Keys = ActionKey.Press | ActionKey.Hold });
+                Wait(() => Remote().Sequence == before + 2, "release and press before one host frame");
+                host.Step(.05f, default);
+                Require(!fairy.Pump.NeedsRelease && !fairy.Pump.Spraying && Remote().Applied == before + 1,
+                    "rapid pump release is processed and acknowledged separately");
+                host.Step(.05f, default);
+                Require(fairy.Pump.Spraying && fairy.Energy < 75.75f && Remote().Applied == before + 2,
+                    "rapid second press starts a new remote pump");
+                Frame();
+                var bug = match.Bugs.First();
+                bug.Root.transform.position = start + Vector3.right * 2;
+                before = Remote().Sequence;
+                var stoppedAt = fairy.transform.position;
+                client.Step(.05f, new ManorInput { Z = 1, Yaw = 90, Pitch = 6, Keys = ActionKey.Attack });
+                client.Step(.05f, new ManorInput { Yaw = 270 });
+                var predictedStop = peer.Selected.transform.position;
+                Wait(() => Remote().Sequence == before + 2, "click followed by turn");
+                host.Step(.05f, default);
+                Require(match.RemovedBugs > 0, "turning after clicking preserves original aim");
+                Require(MvpActor.Flat(fairy.transform.position - stoppedAt).magnitude < .005f,
+                    "queued click cannot replay movement after a stop packet");
+                Wait(() => peer.Elapsed == match.Elapsed, "snapshot before stop acknowledgement");
+                Require(MvpActor.Flat(peer.Selected.transform.position - predictedStop).magnitude < .005f,
+                    "a snapshot older than the direction change cannot pull the guest back");
+                Frame();
+                Require(match.RemovedBugs > 0 && peer.RemovedBugs == match.RemovedBugs &&
+                    !peer.Bugs.Any(b => b.Id == bug.Id), $"guest click removes one specific bug on both worlds ({match.RemovedBugs}/{peer.RemovedBugs})");
+                var turningAt = fairy.transform.position;
+                before = Remote().Sequence;
+                client.Step(.05f, new ManorInput { Z = 1, Yaw = 90, Keys = ActionKey.Press | ActionKey.Hold });
+                client.Step(.05f, new ManorInput { Z = 1, Yaw = 270, Keys = ActionKey.Hold });
+                Wait(() => Remote().Sequence == before + 2, "turn while still holding W");
+                host.Step(.05f, default);
+                Require((MvpActor.Flat(fairy.transform.position - turningAt) - Vector3.left * .4f).magnitude < .01f,
+                    "new camera direction controls movement even when the prior spray is queued");
+                Frame();
+                for (int i = 0; i < 110 && fairy.SkillRemaining > 0; i++) Frame();
+                Frame(new ManorInput { Yaw = 270, Keys = ActionKey.Skill });
+                Require(fairy.SkillRemaining > 0 && match.Selected.Hits == 1 &&
+                    peer.HitMarkerRemaining == 0 && match.HitMarkerRemaining == 0,
+                    "previous marker fades and a missed Q spends cooldown without confirming a hit");
+                var producing = match.Portals.Single(p => p.Producing);
+                var remotePortal = peer.Portals[match.Portals.IndexOf(producing)];
+                fairy.Teleport(producing.Position);
+                foreach (var pickup in match.Pickups) pickup.Remaining = match.Settings.pickupRespawn;
+                float energy = fairy.Energy;
+                var survivors = match.Bugs.Select(b => b.Id).ToArray();
+                float clock = producing.SpawnClock;
+                var interact = new ManorInput { Keys = ActionKey.Open };
+                Frame(interact);
+                Require(producing.Active && !producing.Producing && !producing.Sealed && !fairy.Channeling &&
+                    Mathf.Abs(producing.PauseRemaining - 19.95f) < .001f &&
+                    remotePortal.PauseRemaining == producing.PauseRemaining &&
+                    Mathf.Abs(fairy.Energy - (energy - 20)) < .001f && fairy.Energy == peer.Selected.Energy,
+                    "guest shampoo E immediately pauses production for 20 seconds for one cost");
+                Frame(interact);
+                Require(Mathf.Abs(producing.PauseRemaining - 19.90f) < .001f &&
+                    Mathf.Abs(fairy.Energy - (energy - 20)) < .001f && match.SpawnBug(producing) == null &&
+                    match.PortalOrBase(match.Selected.Spawn) == match.Selected.Spawn,
+                    "repeat E cannot extend the pause, charge again, spawn a bug or offer a respawn");
+                for (int i = 0; i < 397; i++) Frame();
+                Require(!producing.Producing && producing.SpawnClock == clock && remotePortal.SpawnClock == clock &&
+                    survivors.SequenceEqual(match.Bugs.Select(b => b.Id)) && survivors.SequenceEqual(peer.Bugs.Select(b => b.Id)),
+                    "paused portal preserves its spawn clock and existing swarm on both peers");
+                Frame();
+                Frame();
+                Require(producing.Producing && remotePortal.Producing &&
+                    Mathf.Abs(producing.SpawnClock - clock - .05f) < .001f && match.Bugs.Count == survivors.Length,
+                    "pause expires and resumes the original spawn clock without a burst");
+                for (int i = 0; i < 82 && match.Bugs.Count == survivors.Length; i++) Frame();
+                Require(match.Bugs.Count == survivors.Length + 1 && peer.Bugs.Count == match.Bugs.Count,
+                    "exactly one next spawn is replicated after resuming");
+                var rinse = match.Actors[1];
+                var soap = match.Actors[2];
+                var sealer = match.Actors[3];
+                var dormant = match.Portals.Single(p => !p.Active);
+                soap.Teleport(dormant.Position);
+                Require(!match.BeginChannel(soap, dormant) && soap.Energy == 100, "soap cannot pause an inactive portal");
+                rinse.Teleport(producing.Position);
+                soap.Teleport(producing.Position);
+                sealer.Teleport(producing.Position);
+                Require(match.BeginChannel(rinse, producing) && !match.BeginChannel(soap, producing) &&
+                    rinse.Energy == 80 && soap.Energy == 100, "rinse pauses and soap cannot stack on the same portal");
+                dormant.Active = true;
+                soap.Teleport(dormant.Position);
+                Require(match.BeginChannel(soap, dormant) && soap.Energy == 80 && !dormant.Producing,
+                    "soap can independently pause a second producing portal");
+                Require(match.BeginChannel(sealer, producing), "bleach can start a seal while paused");
+                for (int i = 0; i < 62; i++) Frame();
+                Require(producing.Sealed && remotePortal.Sealed && producing.PauseRemaining == 0 &&
+                    remotePortal.PauseRemaining == 0 && !remotePortal.Producing,
+                    "permanent seal clears the temporary pause on both peers");
+                for (int i=0; i<match.Grid.Walkable.Length && match.Grid.InfectionRatio < match.TargetRatio; i++) match.Grid.Infect(i);
+                Frame();
+                Wait(() => peer.RoundOver, "round result");
+                Require(peer.VirusWon && match.RoundOver && match.VirusWon, "same victory on both screens");
+                host.ReturnToLobby();
+                Wait(() => client.Stage == LanStage.Lobby, "return after result");
+                host.Configure(4, 4);
+                client.Prefer(3);
+                Wait(() => client.Portals == 4 && client.Players[3].Id == client.Me, "guest picks bleach");
+                host.StartGame();
+                Wait(() => client.Stage == LanStage.Game, "bleach match");
+                match.BotsEnabled = false;
+                var bleach = match.Actors[3];
+                var victim = match.Selected;
+                var replica = peer.Actors.Last();
+                var originalBase = victim.Spawn;
+                void SuppressWithBleach()
+                {
+                    bleach.Teleport(start);
+                    victim.Teleport(start + Vector3.right * 3);
+                    Frame();
+                    Frame(new ManorInput { Yaw = 90, Keys = ActionKey.Skill });
+                    Require(!victim.Alive && !replica.Alive &&
+                        Mathf.Abs(victim.RespawnRemaining - match.Settings.respawnSeconds) < .1f &&
+                        victim.RespawnRemaining == replica.RespawnRemaining && peer.HitMarkerRemaining > 0 &&
+                        peer.HitMarkerSuppressed && match.HitMarkerRemaining == 0,
+                        "one bleach Q suppresses the host and only the guest receives the finishing marker");
+                }
+                void AwaitReturn()
+                {
+                    int limit = Mathf.CeilToInt(match.Settings.respawnSeconds / .05f) + 2;
+                    for (int i = 0; i < limit && !victim.Alive; i++) Frame();
+                    Require(victim.Alive && replica.Alive && victim.Hits == 0 && replica.Hits == 0 &&
+                        Vector3.Distance(victim.transform.position, replica.transform.position) < .01f,
+                        "respawn pose and cleared hit count agree on host and guest");
+                }
+                SuppressWithBleach();
+                // Change the pool during the countdown so a destination cached on hit cannot pass.
+                var closed = match.Portals.Single(p => p.Active);
+                closed.Active = false;
+                closed.Sealed = true;
+                for (int i = 0; i < 580; i++) Frame();
+                Require(!victim.Alive && victim.RespawnRemaining > 0 && victim.RespawnRemaining <= 1,
+                    "bleach suppression lasts through the first 29 seconds");
+                var candidates = match.Portals.Where(p => !p.Sealed && p.Position != originalBase).Take(2).ToArray();
+                foreach (var p in candidates) p.Active = true;
+                AwaitReturn();
+                Require(candidates.Any(p => Vector3.Distance(victim.transform.position, p.Position) < .01f) &&
+                    victim.Spawn == originalBase, "bleach respawn uses a currently open portal and preserves the base");
+                SuppressWithBleach();
+                foreach (var p in candidates) { p.Active = false; p.Sealed = true; }
+                AwaitReturn();
+                Require(Vector3.Distance(victim.transform.position, originalBase) < .01f,
+                    "bleach respawn falls back to base when only sealed or inactive portals remain");
+                host.ReturnToLobby();
+                Wait(() => client.Stage == LanStage.Lobby, "return after bleach respawns");
+                client.Prefer(4);
+                Wait(() => host.Players.Count(s => s.Role == 4 && s.Id >= 0) == 2, "both request virus");
+                Require(host.Players.Count == 6 && host.Players.Count(s => s.Id < 0 && s.Role < 4) == 4,
+                    "two virus players get four fairy bots");
+                host.Prefer(-1);
+                client.Prefer(-1);
+                host.Configure(3, 5);
+                Wait(() => client.Players.Count == 5 && client.Players.All(s => s.Preference == -1) &&
+                    client.Portals == 3, "return to automatic assignments");
+                host.StartGame();
+                Wait(() => client.Stage == LanStage.Game, "full LAN bot match");
+                for (int step = 0; step < 3700 && !match.RoundOver; step++) Frame();
+                Require(peer.RoundOver && match.RoundOver && peer.VirusWon == match.VirusWon &&
+                    peer.RemovedBugs == match.RemovedBugs && peer.CleanedCells == match.CleanedCells &&
+                    peer.Grid.InfectionLevel.SequenceEqual(match.Grid.InfectionLevel) &&
+                    peer.Bugs.Select(b => b.Id).SequenceEqual(match.Bugs.Select(b => b.Id)),
+                    $"complete two-player round with three active bots, {match.Elapsed:0.0}s, {match.RemovedBugs} removals");
+                host.ReturnToLobby();
+                Wait(() => client.Stage == LanStage.Lobby, "return after bot game");
+                for (int n=3; n<=10; n++)
+                {
+                    var guest = n == 3 ? late : MakeClient();
+                    guest.Lan.Join("참가자" + n, "127.0.0.1");
+                    Wait(() => games.All(g => g.Lan.Humans == n), "add player " + n);
+                    Require(host.Players.Count <= 10 && host.Players.Count(x => x.Id >= 0) == n &&
+                        host.Players.Count(x => x.Role == 4) == (n >= 8 ? 2 : 1), "roster at " + n + " humans");
+                }
+                var extra = MakeClient();
+                extra.Lan.Join("초과", "127.0.0.1");
+                Wait(() => extra.Lan.Stage == LanStage.Home, "full room");
+                Require(extra.Lan.Status.Contains("10") && host.Humans == 10, "eleventh connection refused at capacity");
+                host.StartGame();
+                Wait(() => games.Take(10).All(g => g.Lan.Stage == LanStage.Game), "ten clients start", 10);
+                host.Step(.05f, default);
+                Wait(() => games.Take(10).All(g => g.Elapsed > 0), "ten clients receive state");
+                Require(games.Take(10).Select(g => g.Actors.IndexOf(g.Selected)).Distinct().Count() == 10 &&
+                    games.Take(10).All(g => g.Actors.All(a => a.Human)), "10 distinct controlled seats, 8 vs 2, no bots");
+                ManorInput Jump(int id) => new ManorInput { Yaw = 15 + 30 * id, Keys = ActionKey.Jump };
+                foreach (var game in games.Skip(1).Take(9)) game.Lan.Step(.05f, Jump(game.Lan.Me));
+                Wait(() => host.Players.All(p => p.Id == 0 || p.Sequence == 1), "all nine clients send inputs");
+                host.Step(.05f, Jump(0));
+                Wait(() => games.Take(10).All(g => g.Elapsed == match.Elapsed), "ten jump snapshots");
+                Require(match.Actors.Select((a, i) => a.Airborne && Mathf.Abs(Mathf.DeltaAngle(
+                    a.transform.eulerAngles.y, Jump(host.Players[i].Id).Yaw)) < .1f).All(ok => ok) &&
+                    games.Take(10).All(g => g.Selected.Airborne), "all ten simultaneous jumps and their distinct directions");
+                int slot = late.Actors.IndexOf(late.Selected);
+                late.Lan.Leave();
+                Wait(() => host.Humans == 9 && client.Humans == 9, "guest leaves");
+                Require(!match.Actors[slot].Human && client.Players[slot].Id < 0 &&
+                    host.Players.Count == 10, "disconnected seat replaced with bot without resetting game");
+                host.Leave();
+                Wait(() => games.All(g => g.Lan.Stage == LanStage.Home), "host quits");
+                Require(client.Status.Length > 0, "host quit returns remaining guests home");
+                Results.AppendLine("MVP_LAN_OK");
+            }
+            finally
+            {
+                foreach (var g in games) g.Lan.Dispose();
+            }
+        }
+    }
+}

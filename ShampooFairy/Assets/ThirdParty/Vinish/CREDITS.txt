@@ -1,0 +1,5 @@
+"Waterfall Loop" and "Water Splash" by vinish.dev (https://vinish.dev/free-vfx)
+Source: https://vinish.dev/free-vfx/water-splashes-and-ripples
+Licensed under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+The source textures are unchanged. Bubble Manor animates, crops, warps and
+recolours them in the water shader and combines them with procedural droplets.

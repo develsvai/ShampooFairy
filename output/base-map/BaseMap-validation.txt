@@ -1,0 +1,1 @@
+BASE_MAP_VALIDATION_OK: 73 objects; 4 floors; 2 clear spawns; 4 two-lane doors; central and bypass routes traversable with radius 0.45 / height 1.8.
