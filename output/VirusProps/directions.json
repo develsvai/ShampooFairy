@@ -1,0 +1,180 @@
+{
+  "frames": [
+    {
+      "file": "Bat/Bat-00-Front.png",
+      "direction": "Front",
+      "source": "Sheets/Bat.png",
+      "rectTopLeft": {
+        "x": 62,
+        "y": 86,
+        "width": 360,
+        "height": 744
+      }
+    },
+    {
+      "file": "Bat/Bat-01-FrontRight.png",
+      "direction": "FrontRight",
+      "source": "Sheets/Bat-Diagonal.png",
+      "rectTopLeft": {
+        "x": 1351,
+        "y": 89,
+        "width": 360,
+        "height": 744
+      }
+    },
+    {
+      "file": "Bat/Bat-02-Right.png",
+      "direction": "Right",
+      "source": "Sheets/Bat.png",
+      "rectTopLeft": {
+        "x": 1346,
+        "y": 87,
+        "width": 360,
+        "height": 744
+      }
+    },
+    {
+      "file": "Bat/Bat-03-BackRight.png",
+      "direction": "BackRight",
+      "source": "Sheets/Bat-Diagonal.png",
+      "rectTopLeft": {
+        "x": 925,
+        "y": 89,
+        "width": 360,
+        "height": 744
+      }
+    },
+    {
+      "file": "Bat/Bat-04-Back.png",
+      "direction": "Back",
+      "source": "Sheets/Bat.png",
+      "rectTopLeft": {
+        "x": 919,
+        "y": 87,
+        "width": 360,
+        "height": 744
+      }
+    },
+    {
+      "file": "Bat/Bat-05-BackLeft.png",
+      "direction": "BackLeft",
+      "source": "Sheets/Bat-Diagonal.png",
+      "rectTopLeft": {
+        "x": 489,
+        "y": 89,
+        "width": 360,
+        "height": 744
+      }
+    },
+    {
+      "file": "Bat/Bat-06-Left.png",
+      "direction": "Left",
+      "source": "Sheets/Bat.png",
+      "rectTopLeft": {
+        "x": 486,
+        "y": 87,
+        "width": 360,
+        "height": 744
+      }
+    },
+    {
+      "file": "Bat/Bat-07-FrontLeft.png",
+      "direction": "FrontLeft",
+      "source": "Sheets/Bat-Diagonal.png",
+      "rectTopLeft": {
+        "x": 63,
+        "y": 89,
+        "width": 360,
+        "height": 744
+      }
+    },
+    {
+      "file": "SlimeBomb/SlimeBomb-00-Front.png",
+      "direction": "Front",
+      "source": "Sheets/SlimeBomb.png",
+      "rectTopLeft": {
+        "x": 84,
+        "y": 1,
+        "width": 480,
+        "height": 620
+      }
+    },
+    {
+      "file": "SlimeBomb/SlimeBomb-01-FrontRight.png",
+      "direction": "FrontRight",
+      "source": "Sheets/SlimeBomb-Diagonal.png",
+      "rectTopLeft": {
+        "x": 681,
+        "y": 4,
+        "width": 480,
+        "height": 620
+      }
+    },
+    {
+      "file": "SlimeBomb/SlimeBomb-02-Right.png",
+      "direction": "Right",
+      "source": "Sheets/SlimeBomb.png",
+      "rectTopLeft": {
+        "x": 670,
+        "y": 0,
+        "width": 480,
+        "height": 620
+      }
+    },
+    {
+      "file": "SlimeBomb/SlimeBomb-03-BackRight.png",
+      "direction": "BackRight",
+      "source": "Sheets/SlimeBomb-Diagonal.png",
+      "rectTopLeft": {
+        "x": 669,
+        "y": 633,
+        "width": 480,
+        "height": 620
+      }
+    },
+    {
+      "file": "SlimeBomb/SlimeBomb-04-Back.png",
+      "direction": "Back",
+      "source": "Sheets/SlimeBomb.png",
+      "rectTopLeft": {
+        "x": 86,
+        "y": 630,
+        "width": 480,
+        "height": 620
+      }
+    },
+    {
+      "file": "SlimeBomb/SlimeBomb-05-BackLeft.png",
+      "direction": "BackLeft",
+      "source": "Sheets/SlimeBomb-Diagonal.png",
+      "rectTopLeft": {
+        "x": 88,
+        "y": 631,
+        "width": 480,
+        "height": 620
+      }
+    },
+    {
+      "file": "SlimeBomb/SlimeBomb-06-Left.png",
+      "direction": "Left",
+      "source": "Sheets/SlimeBomb.png",
+      "rectTopLeft": {
+        "x": 670,
+        "y": 633,
+        "width": 480,
+        "height": 620
+      }
+    },
+    {
+      "file": "SlimeBomb/SlimeBomb-07-FrontLeft.png",
+      "direction": "FrontLeft",
+      "source": "Sheets/SlimeBomb-Diagonal.png",
+      "rectTopLeft": {
+        "x": 80,
+        "y": 5,
+        "width": 480,
+        "height": 620
+      }
+    }
+  ]
+}
