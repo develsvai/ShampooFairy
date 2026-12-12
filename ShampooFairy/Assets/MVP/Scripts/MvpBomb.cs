@@ -32,7 +32,6 @@ namespace ShampooFairy.Mvp
             foreach (var b in bubbles) b.Fx.Dispose();
             bubbles.Clear();
             nextBubbleId = 0;
-            SpectatorTarget = null;
         }
 
         private void CreditCapture(MvpActor virus)

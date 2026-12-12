@@ -179,18 +179,18 @@ namespace ShampooFairy.Mvp
             var target = match.SpectatorTarget;
             var name = target == null ? "저택 전경" : LanGame ? LanName(target) : target.DisplayName;
             var alive = 0;
-            foreach (var other in match.Actors) if (other.Alive && !other.IsVirus) alive++;
-            var hint = target == null ? "생존한 요정이 없습니다" :
-                alive == 1 ? "마지막 생존 요정" : "A / D    관전 대상 전환";
+            foreach (var other in match.Actors) if (other.Alive && other.IsVirus == actor.IsVirus) alive++;
+            var hint = target == null ? "관전할 생존자가 없습니다" :
+                alive == 1 ? "생존자 관전" : "A / D    관전 대상 전환";
             var r = new Rect(W / 2 - 255, H - 96, 510, 76);
             Card(r);
             Label(r.x + 18, r.y + 8, 64, 30, "관전 중", 17, Mint, true);
             Label(r.x + 84, r.y + 8, 202, 30, name, 18, Color.white, true);
             Label(r.x + 18, r.y + 39, 268, 26, hint, 15, Soft);
             Fill(new Rect(r.x + 292, r.y + 14, 1, 48), Slate);
-            Center(r.x + 294, r.y + 9, 216, 25, "오염 폭탄 직격", 15, Lilac);
+            Center(r.x + 294, r.y + 9, 216, 25, "스턴 중 · Tab 시점 전환", 15, Lilac);
             Center(r.x + 294, r.y + 34, 216, 32,
-                $"{Mathf.CeilToInt(actor.RespawnRemaining)}초 후 같은 자리 부활", 18, Gold);
+                $"{Mathf.CeilToInt(actor.RespawnRemaining)}초 후 복귀", 16, Gold);
         }
 
         private void DrawPlayer(MvpActor actor)
@@ -267,8 +267,7 @@ namespace ShampooFairy.Mvp
             if (match.Overview)
             {
                 Key(x, y, "C", match.FlatView ? "2D 복귀" : "1인칭 복귀");
-                if (!LanGame) Key(x + 152, y, "T", "팀 전환", 48);
-                else Label(x + 152, y, 168, 28, "실시간 대전", 16, Mint, true);
+                if (LanGame) Label(x + 152, y, 168, 28, "실시간 대전", 16, Mint, true);
                 Label(x + 330, y, 366, 28, "지도에서는 이동과 스킬을 사용할 수 없어요.", 16, Soft);
             }
             else
@@ -298,7 +297,7 @@ namespace ShampooFairy.Mvp
                 DrawLanControls(actor, x, y + 35);
                 return;
             }
-            Label(x, y + 35, 570, 26, $"{ViewControls(actor)}    T 팀 전환    1~4 요정", 15, Soft);
+            Label(x, y + 35, 570, 26, ViewControls(actor), 15, Soft);
             Right(x + 574, y + 35, 122, 26, match.BotsEnabled ? "B  봇 작동 중" : "B  봇 정지", 15, match.BotsEnabled ? Mint : Gold);
         }
 
@@ -353,7 +352,7 @@ namespace ShampooFairy.Mvp
                 Fill(new Rect(spot.x - width / 2, spot.y - 22, width, 22), self ? Color.white : Panel, 11);
                 Center(spot.x - width / 2, spot.y - 22, width, 22, name, 14, color);
             }
-            if (match.FirstPerson && actor.Alive && !actor.Channeling) DrawReticle(actor, W / 2, H / 2);
+            if (match.FirstPerson && !match.Spectating && actor.Alive && !actor.Channeling) DrawReticle(actor, W / 2, H / 2);
         }
 
         private void DrawHealth(MvpActor actor, float x, float y)
@@ -580,7 +579,7 @@ namespace ShampooFairy.Mvp
             var legend = new Vector2(map.x + 7, y);
             if (match.Spectating) DrawRespawnPoint(legend);
             else DrawHeading(legend, 0, 22);
-            Label(map.x + 17, y - 12, 33, 24, match.Spectating ? "부활" : "나", 14, match.Spectating ? Gold : Color.white);
+            Label(map.x + 17, y - 12, 33, 24, match.Spectating ? (match.Selected.IsVirus ? "스턴" : "부활") : "나", 14, match.Spectating ? Gold : Color.white);
             Disc(map.x + 52, y, 4, Mint);
             Label(map.x + 62, y - 12, 44, 24, "요정", 14, Mint);
             Disc(map.x + 117, y, 4, Peach);
@@ -598,9 +597,12 @@ namespace ShampooFairy.Mvp
 
         public static float MinimapHeading(MvpMatch game)
         {
-            // The map is north-up (+Z). In overview the camera points at the
-            // house, so keep the selected actor's facing instead of its bearing.
             var viewed = game.Spectating ? game.SpectatorTarget : game.Selected;
+            // Share the sprite's eight-way facing, including idle and spectators.
+            // Gameplay aim can point elsewhere and must not rotate the 2D arrow.
+            if (game.FlatView)
+                return viewed == null ? 0f : game.GetComponent<MvpHud>().FlatAnimation(viewed).Direction * 45f;
+            // The 3D map follows the camera, or the actor in tactical overview.
             var forward = game.FirstPerson ? game.ViewCamera.transform.forward : (viewed ?? game.Selected).transform.forward;
             return Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg;
         }
@@ -699,11 +701,15 @@ namespace ShampooFairy.Mvp
             portals = Stepper(x, y + 56, "시작 포탈", portals, 1, match.PortalPoints.Length);
             charges = Stepper(x + 300, y + 56, "추가 생성 횟수", charges, 0, 10);
             y += 120;
-            Label(x, y, 300, 30, "내 캐릭터", 18, Color.white, true);
+            Label(x, y, 300, 30, match.Running && !match.RoundOver ? "이번 경기 역할 · 변경 불가" : "시작 역할", 18, Color.white, true);
             y += 38;
-            for (var i = 0; i < Names.Length; i++)
+            if (match.Running && !match.RoundOver)
+            {
+                Label(x, y, 230, 44, match.Selected.DisplayName, 21, Accent(Role(match.Selected)), true);
+            }
+            else for (var i = 0; i < Names.Length; i++)
                 if (Button(new Rect(x + i * 118, y, 108, 44), Names[i], role == i, Accent(i))) role = i;
-            Label(x, y + 53, 580, 30, role == 4 ? "E로 포탈 개방  ·  감염체 10마리 포획 시 폭탄 1개  ·  우클릭 / R 투척" :
+            Label(x, y + 53, 580, 30, match.Running && !match.RoundOver ? "스턴 중에만 자동 관전하며, 회복하면 내 캐릭터로 복귀합니다." : role == 4 ? "E로 포탈 개방  ·  감염체 10마리 포획 시 폭탄 1개  ·  우클릭 / R 투척" :
                 role == 3 ? "Q로 바이러스를 제압하고 E나 좌클릭으로 포탈을 영구 봉쇄해요." :
                 $"Q  {Skills[role]}    ·    E로 {match.Settings.portalReach:0.#}m 안의 활성 포탈을 {match.Settings.portalPauseSeconds:0}초간 정지해요.", 16, Soft);
             y += 98;

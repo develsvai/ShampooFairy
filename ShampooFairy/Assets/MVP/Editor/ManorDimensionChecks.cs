@@ -162,10 +162,13 @@ namespace ShampooFairy.Mvp.Editor
                 Keys(Key.Tab); Keys();
                 Check(m.Playing2D, "Tab switches back to virus 2D");
                 Keys(Key.T); Keys();
-                Check(m.Selected == fairy && m.Playing2D, "T changes solo team while keeping the personal view");
+                Check(m.Selected == virus && m.Playing2D, "T no longer changes the round role");
+                foreach (var key in new[] { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4 }) { Keys(key); Keys(); }
+                Check(m.Selected == virus, "number keys no longer change the round role");
+                m.Select(fairy); // Explicit editor fixture, not a gameplay control.
                 Keys(Key.Tab); Keys();
                 Check(m.Selected == fairy && m.FirstPerson, "the same fairy can switch to 3D");
-                Keys(Key.Tab); Keys(); Keys(Key.T); Keys();
+                Keys(Key.Tab); Keys(); m.Select(virus);
                 Keys(Key.Escape); Keys(Key.W); Keys();
                 Check(m.MenuOpen, "Escape opens settings from 2D");
                 Keys(Key.Escape); Keys();
@@ -200,6 +203,9 @@ namespace ShampooFairy.Mvp.Editor
                 CheckPresentation(m, Check);
                 CheckFlatFairy(m, keyboard, mouse, Check);
                 CheckFlatVirus(m, keyboard, mouse, Check);
+                CheckFlatAnimation(Check);
+                CheckFlatMinimap(m, Check);
+                CheckSpectator(m, keyboard, mouse, Check);
                 report.AppendLine("DIMENSIONS_OK");
                 Debug.Log(report.ToString());
             }
@@ -221,6 +227,146 @@ namespace ShampooFairy.Mvp.Editor
                     int exitCode = report.ToString().Contains("DIMENSIONS_OK") ? 0 : 1;
                     EditorApplication.delayCall += () => EditorApplication.Exit(exitCode);
                 }
+            }
+        }
+
+        private static void CheckFlatMinimap(MvpMatch m, Action<bool, string> check)
+        {
+            var hud = m.GetComponent<MvpHud>();
+            var origin = MvpManor.Point(32.5f, 11.5f);
+            foreach (int role in new[] { 0, 4 })
+            {
+                m.BeginRound(4, 2, 3, 5, role); m.BotsEnabled = false;
+                m.SetView2D(true, false);
+                var actor = m.Selected;
+                for (int row = 0; row < 8; row++)
+                {
+                    actor.Teleport(origin);
+                    Call(hud, "LateUpdate");
+                    var movement = Quaternion.Euler(0, row * 45, 0) * Vector3.forward;
+                    m.DriveActor(actor, new ManorInput { X = movement.x, Z = movement.z,
+                        Yaw = (row * 45 + 90) % 360, Keys = ActionKey.ScreenAxes }, .05f, false);
+                    Call(hud, "LateUpdate");
+                    var animation = (MvpFlatAnimation)((IDictionary)Member(hud, "flatAnimations"))[actor];
+                    check(animation.Direction == row && Mathf.Abs(Mathf.DeltaAngle(MvpHud.MinimapHeading(m), row * 45)) < .01f,
+                        "2D minimap and sprite follow movement, not aim: role " + role + " row " + row);
+                    actor.transform.rotation = Quaternion.Euler(0, row * 45 + 180, 0);
+                    Call(hud, "LateUpdate");
+                    check(!animation.Moving && Mathf.Abs(Mathf.DeltaAngle(MvpHud.MinimapHeading(m), row * 45)) < .01f,
+                        "idle minimap preserves sprite facing despite aim change: role " + role + " row " + row);
+                }
+                m.Overview = true;
+                check(Mathf.Abs(Mathf.DeltaAngle(MvpHud.MinimapHeading(m), 315)) < .01f,
+                    "2D tactical map preserves sprite facing " + role);
+                m.Overview = false;
+                m.SetView2D(false, false);
+                m.ViewCamera.transform.rotation = Quaternion.Euler(35, 117, 0);
+                check(Mathf.Abs(Mathf.DeltaAngle(MvpHud.MinimapHeading(m), 117)) < .01f,
+                    "3D minimap follows camera after dimension switch " + role);
+                m.SetView2D(true, false);
+                check(Mathf.Abs(Mathf.DeltaAngle(MvpHud.MinimapHeading(m), 315)) < .01f,
+                    "returning to 2D restores sprite heading " + role);
+            }
+        }
+
+        private static void CheckFlatAnimation(Action<bool, string> check)
+        {
+            var directions = new[] { Vector3.forward, new Vector3(1, 0, 1), Vector3.right,
+                new Vector3(1, 0, -1), Vector3.back, new Vector3(-1, 0, -1), Vector3.left, new Vector3(-1, 0, 1) };
+            for (int row = 0; row < directions.Length; row++)
+            {
+                var animation = new MvpFlatAnimation(Vector3.zero, 180);
+                animation.Sample(directions[row].normalized * .3f, .1f);
+                check(animation.Moving && animation.Direction == row, "v28 movement sprite direction " + row);
+                animation.Sample(directions[row].normalized * .3f, .1f);
+                check(!animation.Moving && animation.Direction == row, "idle retains last movement direction " + row);
+            }
+            foreach (bool virus in new[] { true, false })
+            {
+                var animation = new MvpFlatAnimation(Vector3.zero, 0);
+                float rate = virus ? 9f : 12f;
+                var frames = new int[4];
+                for (int i = 0; i < frames.Length; i++)
+                {
+                    animation.Sample(Vector3.forward * (i + 1) * .2f, i == 0 ? .01f : 1f / rate);
+                    frames[i] = animation.Frame(virus);
+                }
+                check(frames.SequenceEqual(new[] { 0, 1, 2, 1 }), "original walk cadence and frame sequence " + virus);
+                animation.Sample(Vector3.forward * .8f, .1f);
+                check(!animation.Moving && animation.Frame(virus) == 0, "stopping resets to slow idle animation " + virus);
+                animation.Sample(Vector3.forward * .8f, .31f);
+                check(animation.Frame(virus) == 1, "idle animates at 2.5 frames per second " + virus);
+                animation.Sample(Vector3.right * 100, .1f);
+                check(!animation.Moving && animation.Direction == 0, "teleport does not face or animate as walking " + virus);
+                float phase = animation.Phase;
+                animation.Sample(Vector3.right * 100, 0);
+                check(animation.Phase == phase, "paused presentation does not advance animation " + virus);
+            }
+        }
+
+        private static void CheckSpectator(MvpMatch m, Keyboard keyboard, Mouse mouse, Action<bool, string> check)
+        {
+            void Frame(params Key[] keys)
+            {
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(keys));
+                InputSystem.QueueStateEvent(mouse, new MouseState());
+                InputSystem.Update(); keyboard.MakeCurrent(); mouse.MakeCurrent();
+                m.HandleInput(.05f); m.UpdateCamera();
+            }
+            foreach (int role in new[] { 0, 4 })
+            {
+                m.BeginRound(4, 2, 3, 5, role); m.BotsEnabled = false;
+                m.SetView2D(false, false);
+                Frame(); Frame(Key.V); Frame();
+                var actor = m.Selected;
+                check(!m.Spectating && m.SpectatorTarget == null, "healthy player cannot enter spectating " + role);
+                actor.KnockOut(2f);
+                m.UpdateCamera();
+                var at = actor.transform.position;
+                float energy = actor.Energy;
+                check(m.Spectating && m.FirstPerson && m.SpectatorTarget != actor &&
+                    m.SpectatorTarget.IsVirus == actor.IsVirus, "stun follows a living teammate in 3D " + role);
+                var target = m.SpectatorTarget;
+                Frame(Key.D); Frame();
+                check(m.SpectatorTarget.IsVirus == actor.IsVirus && m.Selected == actor &&
+                    (role == 4 || m.SpectatorTarget != target), "cycling stays on team and preserves seat " + role);
+                Frame(Key.W, Key.Space, Key.Q, Key.E, Key.F, Key.R, Key.Enter, Key.T, Key.Digit2, Key.V); Frame();
+                check(m.Spectating && actor.transform.position == at && actor.Energy == energy && !actor.Airborne &&
+                    actor.SkillRemaining == 0 && !actor.Channeling && !m.Spraying,
+                    "stunned spectator cannot act, switch roles or exit with V " + role);
+                Frame(Key.Tab); Frame();
+                check(m.Spectating && m.Playing2D && m.Selected == actor, "2D spectator preserves ownership " + role);
+                var hud = m.GetComponent<MvpHud>();
+                var followed = m.SpectatorTarget;
+                Call(hud, "LateUpdate");
+                followed.Teleport(followed.transform.position + Vector3.left * .1f);
+                followed.transform.rotation = Quaternion.Euler(0, 90, 0);
+                Call(hud, "LateUpdate");
+                check(Mathf.Abs(Mathf.DeltaAngle(MvpHud.MinimapHeading(m), 270)) < .01f,
+                    "2D spectator minimap follows teammate sprite instead of aim or stunned player " + role);
+                float time = m.Elapsed; m.Tick(.05f);
+                check(m.Elapsed > time, "solo world continues while spectating " + role);
+                foreach (var other in m.Actors)
+                    if (other != actor && other.IsVirus == actor.IsVirus) other.KnockOut(.1f);
+                m.UpdateCamera();
+                check(m.SpectatorTarget == null, "no living teammate uses overview even with opponents alive " + role);
+                check(MvpHud.MinimapHeading(m) == 0f, "empty 2D spectator overview has no stale heading " + role);
+                m.SetView2D(false, false);
+                check(!m.FirstPerson && m.ViewCamera.orthographic && !m.Interior.activeSelf,
+                    "3D spectator overview exposes the map instead of the roof " + role);
+                m.Tick(.1f); m.UpdateCamera();
+                check(m.SpectatorTarget != null && m.SpectatorTarget.IsVirus == actor.IsVirus,
+                    "spectator follows a recovered teammate " + role);
+                check(m.FirstPerson && m.Interior.activeSelf,
+                    "3D teammate recovery restores the interior " + role);
+                m.Tick(1.9f); m.UpdateCamera(); Frame();
+                check(actor.Alive && !m.Spectating && m.SpectatorTarget == null && m.Selected == actor,
+                    "stun expiry restores the same body and role automatically " + role);
+                Frame(Key.Space);
+                check(actor.Airborne, "recovered player can act again " + role);
+                actor.KnockOut(2f); m.UpdateCamera();
+                m.BeginRound(4, 1, 3, 5, role);
+                check(!m.Spectating && m.SpectatorTarget == null, "new round clears spectator state " + role);
             }
         }
 
@@ -283,12 +429,18 @@ namespace ShampooFairy.Mvp.Editor
             m.Select(fairy); m.SetView2D(true, false); m.MenuOpen = false;
             var origin = MvpManor.Point(32.5f, 11.5f);
             fairy.Teleport(origin); fairy.Energy = 100; fairy.SkillRemaining = 0;
+            var hud = m.GetComponent<MvpHud>();
+            Call(hud, "LateUpdate");
             var scale = Mathf.Min(Screen.width / 1360f, Screen.height / 768f);
             var pointer = new Vector2(Screen.width / 2f + 3 * MvpHud.FlatZoom * scale, Screen.height / 2f);
             InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W));
             InputSystem.QueueStateEvent(mouse, new MouseState { position = pointer, buttons = 2 });
             InputSystem.Update(); keyboard.MakeCurrent(); mouse.MakeCurrent();
             m.HandleInput(.05f);
+            Call(hud, "LateUpdate");
+            var animation = (MvpFlatAnimation)((IDictionary)Member(hud, "flatAnimations"))[fairy];
+            check(animation.Direction == 0 && animation.Moving,
+                "2D sprite walks north while gameplay aim stays east");
             check(fairy.transform.position.z > origin.z && Mathf.Abs(fairy.transform.position.x - origin.x) < .02f &&
                 Mathf.Abs(Mathf.DeltaAngle(fairy.transform.eulerAngles.y, 90)) < 1,
                 "2D fairy moves north while independently aiming east at the cursor");

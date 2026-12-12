@@ -59,6 +59,7 @@ namespace ShampooFairy.Mvp
 
         internal void NetworkMenu()
         {
+            ResetSpectator();
             StopPump();
             foreach (var actor in Actors)
             {

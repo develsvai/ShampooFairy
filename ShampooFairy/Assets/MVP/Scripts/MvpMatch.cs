@@ -85,7 +85,6 @@ namespace ShampooFairy.Mvp
         private int nextBugId;
         internal ManorLan Lan { get; private set; }
         private bool Multiplayer => Lan?.Stage == LanStage.Game;
-        private MvpActor lastFairy, lastVirus;
         private readonly List<(Transform root, float end)> effects = new List<(Transform,float)>();
 
         // Read-only presentation access. Both dimensions consume the same clipped effects.
@@ -155,8 +154,9 @@ namespace ShampooFairy.Mvp
                 AddActor(false, i % 4, FairySpawn + FairySlot(i));
             for (var i = 0; i < Mathf.Clamp(virusCount, 1, 2); i++)
                 AddActor(true, 0, VirusSpawn + Vector3.forward * (i * 2));
-            lastFairy = Actors[0];
-            lastVirus = Actors.First(a => a.IsVirus);
+            var firstFairy = Actors[0];
+            var firstVirus = Actors.First(a => a.IsVirus);
+            ResetSpectator();
 
             // Preserve the nearby demo portal when replaying its seed from setup.
             var points = PortalPoints.Select(p => Grid.Nearest(p)).Distinct().OrderBy(_ => random.Next()).ToList();
@@ -191,9 +191,9 @@ namespace ShampooFairy.Mvp
             foreach (var actor in Actors)
             {
                 if (actor.IsVirus) actor.Face(ActionPortal(actor)?.Position ?? FairySpawn);
-                else actor.Face(actor == lastFairy ? Portals.First(portal => portal.Active).Position : FairySpawn);
+                else actor.Face(actor == firstFairy ? Portals.First(portal => portal.Active).Position : FairySpawn);
             }
-            Select(startRole == 4 ? lastVirus : Actors[Mathf.Clamp(startRole, 0, 3)]);
+            Select(startRole == 4 ? firstVirus : Actors[Mathf.Clamp(startRole, 0, 3)]);
             UpdateCamera();
             Message(Selected.IsVirus ? "포탈을 열어 감염체를 퍼뜨리세요" : "좌클릭으로 감염체 제거 · 우클릭이나 Enter로 정화");
         }
@@ -242,7 +242,8 @@ namespace ShampooFairy.Mvp
             Pickups.Add(p);
         }
 
-        public void Select(MvpActor actor)
+        // Round setup and editor fixtures only; gameplay never reassigns the local actor.
+        internal void Select(MvpActor actor)
         {
             if (actor == null || Spectating || (!actor.IsVirus && !actor.Alive) || !Actors.Contains(actor)) return;
             if (Selected != null)
@@ -257,8 +258,6 @@ namespace ShampooFairy.Mvp
             Selected = actor;
             HitMarkerRemaining = 0;
             HitMarkerSuppressed = false;
-            if (actor.IsVirus) lastVirus = actor;
-            else lastFairy = actor;
             actor.Selection.gameObject.SetActive(actor.Alive && Overview);
             yaw = actor.transform.eulerAngles.y;
             pitch = 5f;
