@@ -3,6 +3,7 @@ Shader "Shampoo Fairy/Hose spray"
     Properties
     {
         _Flow ("Flow time", Float) = 0
+        _Suds ("Shampoo foam", 2D) = "white" {}
         _Cascade ("Waterfall Loop, 8x8", 2D) = "white" {}
         _Splash ("Water Splash, 8x8", 2D) = "white" {}
     }
@@ -13,13 +14,14 @@ Shader "Shampoo Fairy/Hose spray"
         {
             Blend SrcAlpha OneMinusSrcAlpha
             ZWrite Off
-            Cull Off
+            Cull Back
             HLSLPROGRAM
             #pragma target 3.5
             #pragma vertex Vert
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareOpaqueTexture.hlsl"
+            TEXTURE2D(_Suds); SAMPLER(sampler_Suds);
             TEXTURE2D(_Cascade); SAMPLER(sampler_Cascade);
             TEXTURE2D(_Splash); SAMPLER(sampler_Splash);
             CBUFFER_START(UnityPerMaterial)
@@ -63,8 +65,28 @@ Shader "Shampoo Fairy/Hose spray"
                 return (float2(frame - row * 8, 7 - row) + clamp(uv,.012,.988)) * .125;
             }
 
+            half4 SoapBubble(float2 p)
+            {
+                float r = length(p);
+                half3 col = lerp(half3(.59,.36,1), half3(.04,.92,.84), saturate(p.y + .53));
+                col = lerp(col, half3(1,.64,.93), smoothstep(.58,.91,r) * saturate(-p.y * 2));
+                col = lerp(col, 1, smoothstep(.78,.91,r));
+                float spec = 1 - smoothstep(.15,.22,length((p - float2(-.34,.46)) * float2(.81,1.2)));
+                spec += 1 - smoothstep(.055,.13,length(p - float2(.04,.65)));
+                return half4(lerp(col,1,spec), (.64 + .36 * saturate(r + spec)) * (1 - smoothstep(.91,1,r)));
+            }
+
             half4 Frag(Surface i) : SV_Target
             {
+                if (i.uv.z > 4.5) return SoapBubble(i.uv.xy * 2 - 1);
+                if (i.uv.z > 3.5)
+                {
+                    float2 uv = i.uv.xy;
+                    if (i.uv.w < .5) uv.x = 1 - uv.x;
+                    half4 lather = SAMPLE_TEXTURE2D(_Suds, sampler_Suds, uv);
+                    lather.rgb = lerp(lather.rgb, half3(.52,1,1), .24);
+                    return lather;
+                }
                 if (i.uv.z > 1.5)
                 {
                     float frame = floor((i.uv.z - 2) * 33);
@@ -82,36 +104,37 @@ Shader "Shampoo Fairy/Hose spray"
 
                 float u = i.uv.x;
                 float x = i.uv.y;
-                float t = u*u;
-                // Compensate for foreshortening close to the first-person camera.
-                float travel = log2(1 + 27*t) * .49 - _Flow * 1.22;
-                float eddy = noise(float2(x*5.3, travel*2));
-                float bend = x + .092*(eddy-.5);
-                float roll = noise(float2(bend*17, travel*5 + eddy));
-                float streak = noise(float2(bend*41 + roll*1.9, travel*7));
-                float fizz = noise(float2(bend*123,travel*29));
-                float edge = abs(bend) + (.16*roll + .08*fizz - .12) * (.34+u);
+                float travel = log2(1 + 27 * u * u) * .63 - _Flow * 1.06;
+                float wobble = noise(float2(x * 4.1, travel * 2.3)) - .5;
+                float bend = x + .105 * wobble + .032 * sin(8 * travel + 4 * x);
+                float roll = noise(float2(bend * 8, travel * 3));
+                float streak = noise(float2(bend * 18 + roll, travel * 3.4));
+                float crest = smoothstep(.67,.97,u + .12 * (roll - .5));
+
+                // Cool shaded belly, saturated aqua sides and a broad mint sunlit ridge.
+                float roundness = i.uv.w;
+                float light = saturate(1.28 * roundness - .26 * x - .37 + wobble * .31);
+                half3 water = lerp(half3(.009,.10,.40), half3(.005,.55,.84), smoothstep(.06,.73,light));
+                water = lerp(water, half3(.13,.96,.82), smoothstep(.56,.99,light));
+                water += half3(.06,.085,.09) * smoothstep(.56,.60,roll);
+                water *= 1 - .23 * smoothstep(.46,.54,1 - light);
+                float2 offset = float2(streak - .5, wobble);
+                half3 scene = SampleSceneColor(GetNormalizedScreenSpaceUV(i.clipPos) + offset * .025);
+                water = lerp(water, scene * half3(.24,.96,1), .12);
+
+                // Long broken highlights follow the flow. Keep the fine spray at the far end.
+                float band = abs(bend + .38 + .11 * (roll - .5));
+                float shine = (1 - smoothstep(.037,.058,band)) * smoothstep(.32,.56,streak);
+                shine += smoothstep(.74,.83,streak) * smoothstep(.52,.67,roll);
                 float frame = floor(frac(_Time.y * (30./64.)) * 64.);
                 float2 flowUV = float2(.5 + bend * (.15+.058*u), .82 - .64*u + .065*(roll-.5));
                 half4 fall = SAMPLE_TEXTURE2D_LOD(_Cascade, sampler_Cascade, frameUV(frame,flowUV), 0);
-                float crest = smoothstep(.60,.98, u + .12*(roll - .5));
-                float aeration = smoothstep(.36,.91,fall.r) + .35*crest;
-                float rims = smoothstep(.67,.98,edge);
-                float broken = smoothstep(.29,.95,streak + fizz*.25 - .06);
-                float froth = saturate(.63*aeration + .52*rims + .52*broken*broken + .28*fizz);
-                // Distort the view behind the stream with the moving folds in the water.
-                float2 offset = float2(roll + .46*streak - .73, eddy - .5);
-                half3 refracted = SampleSceneColor(GetNormalizedScreenSpaceUV(i.clipPos) + offset * .045);
-                float lit = saturate(.54*roll + .65*streak + .26*eddy - .21);
-                half3 water = lerp(half3(.005,.27,.56),half3(.05,.90,.88),lit);
-                water = lerp(water, fall.rgb, .25*fall.a);
-                half3 colour = lerp(refracted * half3(.24,.96,1), water, .78 + .13*lit);
-                colour = lerp(colour, half3(.90,1,1), froth);
-                float glint = smoothstep(.79,.95,streak*.65 + .29*fizz + .18*roll);
-                colour += half3(.62,.83,1) * glint;
-                float alpha = saturate(.86 + .36*froth + .08*fall.a - .28*u + .21*(fizz-.5));
-                alpha *= (1-smoothstep(.80,1,edge)) * (1-smoothstep(.90,1,u));
-                return half4(colour,alpha);
+                float foam = smoothstep(.63,.78,fall.r + .20 * roll) * (.13 + .82 * crest);
+                foam += smoothstep(.75,.81,abs(bend) + .24 * wobble) * smoothstep(.48,.65,roll) * .75;
+                foam += (1 - smoothstep(.022,.046,abs(bend - .63))) * smoothstep(.25,.50,streak);
+                half3 colour = lerp(water, half3(.92,1,1), saturate(foam + shine));
+                colour = lerp(half3(.025,.34,.62),colour,smoothstep(.008,.14,abs(roundness)));
+                return half4(colour, (.96 - .16 * crest) * (1 - smoothstep(.94,1,u)));
             }
             ENDHLSL
         }

@@ -69,7 +69,8 @@ namespace ShampooFairy.Mvp.Editor
             wall.AddComponent<BoxCollider>().size = new Vector3(.2f, 2, 1);
             Physics.SyncTransforms();
             Input(Key.Enter);
-            Require(virus.Bombs == 2, "Enter stays a fairy pump binding");
+            Require(virus.Bombs == 2 && virus.VirusAction.Thrown && m.BubbleEffectCount == 0,
+                "Enter only plays a cosmetic throw even when the virus owns bombs");
             PointAt(chest, 2);
             Input(buttons: 2);
             Sim(7);

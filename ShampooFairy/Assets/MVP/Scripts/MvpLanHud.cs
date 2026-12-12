@@ -14,6 +14,9 @@ namespace ShampooFairy.Mvp
         private bool choosingSoloRole;
         private float copiedUntil, addressHintUntil;
         private LanStage? lastStage;
+        private Texture2D[] homeCast;
+        private Texture2D roomTissue, fairyLogo;
+        private static readonly Color TealInk = new Color32(12, 107, 106, 255);
 
         // Do not let a previous solo round's setup or results cover the network screens.
         private bool DrawLan()
@@ -50,15 +53,16 @@ namespace ShampooFairy.Mvp
                     font = font, fontSize = 18, clipping = TextClipping.Clip,
                     alignment = TextAnchor.MiddleLeft, padding = new RectOffset(13, 13, 0, 0)
                 };
-                inputStyle.normal.textColor = inputStyle.focused.textColor = Color.white;
+                inputStyle.normal.textColor = inputStyle.focused.textColor = Ink;
             }
             var focus = GUI.GetNameOfFocusedControl() == id;
-            Fill(rect, focus ? Mint : Slate, 12);
-            Fill(new Rect(rect.x + 2, rect.y + 2, rect.width - 4, rect.height - 4), Ink, 10);
+            Fill(rect, focus ? TealInk.linear : Slate.linear, 12);
+            Fill(new Rect(rect.x + 2, rect.y + 2, rect.width - 4, rect.height - 4),
+                focus ? Color.white : new Color32(221, 226, 250, 255), 10);
             GUI.SetNextControlName(id);
             var result = GUI.TextField(rect, value, length, inputStyle);
             if (result.Length == 0 && !focus)
-                Label(rect.x + 13, rect.y, rect.width - 26, rect.height, placeholder, 17, Soft);
+                Label(rect.x + 13, rect.y, rect.width - 26, rect.height, placeholder, 17, new Color32(103, 106, 135, 255));
             return result.Replace("\n", "").Replace("\r", "");
         }
 
@@ -87,14 +91,12 @@ namespace ShampooFairy.Mvp
                 return;
             }
             var x = W / 2 - 480;
-            var y = H / 2 - 314;
-            Card(new Rect(x, y, 960, 628));
-            Bottle(x + 62, y + 57, Mint);
-            Label(x + 102, y + 19, 224, 47, "샴푸요정", 34, Color.white, true);
-            Label(x + 103, y + 64, 236, 27, "버블 저택    /    LAN 대전", 16, Mint, true);
-            Label(x + 356, y + 34, 74, 48, "닉네임", 17, Soft, true);
-            nickname = Field(new Rect(x + 426, y + 34, 284, 48), "nickname", nickname, guestName, 12);
-            if (Button(new Rect(x + 734, y + 34, 198, 48), "혼자 플레이", false))
+            var y = H / 2 - 152;
+            DrawHomePaper(x, y);
+            DrawHomeCast(x - 24, y);
+            Label(x + 405, y + 32, 67, 48, "닉네임", 18, Ink, true);
+            nickname = Field(new Rect(x + 472, y + 32, 265, 48), "nickname", nickname, guestName, 12);
+            if (PaperButton(new Rect(x + 765, y + 32, 189, 48), "혼자 플레이", Gold))
             {
                 GUI.FocusControl(null);
                 role = 0;
@@ -102,29 +104,26 @@ namespace ShampooFairy.Mvp
                 return;
             }
 
-            Fill(new Rect(x + 28, y + 112, 344, 390), new Color32(32, 57, 71, 255), 17);
-            var left = x + 52;
-            Label(left, y + 128, 296, 38, "새 방 열기", 23, Color.white, true);
-            Label(left, y + 169, 296, 24, "같은 네트워크의 친구를 초대하세요.", 16, Soft);
-            DrawParty(left + 148, y + 247);
-            Label(left, y + 292, 296, 28, "방 이름", 16, Soft, true);
-            roomTitle = Field(new Rect(left, y + 326, 296, 48), "room", roomTitle, "버블 저택", 20);
-            Label(left, y + 382, 296, 26, "빈자리는 봇이 채워요.", 15, Soft);
-            if (Button(new Rect(left, y + 424, 296, 54), "방 만들기", true))
+            var left = x + 6;
+            const float formWidth = 365;
+            Fill(new Rect(left - 3, y + 135, 116, 10), Mint, 5);
+            Label(left, y + 111, formWidth, 38, "새 방 열기", 24, Ink, true);
+            Label(left, y + 180, formWidth, 27, "방 이름", 17, Slate, true);
+            roomTitle = Field(new Rect(left, y + 211, formWidth, 48), "room", roomTitle, "버블 저택", 20);
+            Label(left, y + 266, formWidth, 26, "빈자리는 봇이 채워요.", 16, Slate);
+            if (PaperButton(new Rect(left, y + 324, formWidth, 48), "방 만들기", Mint))
             {
                 Lan.Host(PlayerName, string.IsNullOrWhiteSpace(roomTitle) ? "버블 저택" : roomTitle.Trim());
                 return;
             }
 
-            Fill(new Rect(x + 388, y + 112, 544, 390), new Color32(39, 39, 72, 255), 17);
-            var right = x + 412;
+            var right = x + 458;
             // Allocate all text field IDs before the changing list of discovered rooms.
-            Fill(new Rect(right, y + 366, 496, 1), Slate);
-            Label(right, y + 380, 496, 28, "방장 IP로 직접 참가", 16, Soft, true);
+            Label(right, y + 294, 496, 27, "방장 IP로 직접 참가", 17, Slate, true);
             var enter = Event.current.type == EventType.KeyDown && GUI.GetNameOfFocusedControl() == "address" &&
                         (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter);
-            address = Field(new Rect(right, y + 421, 340, 54), "address", address, "IPv4 주소 입력", 15);
-            if (Button(new Rect(right + 352, y + 421, 144, 54), "참가하기", true, Lilac, submit: enter))
+            address = Field(new Rect(right, y + 324, 334, 48), "address", address, "IPv4 주소 입력", 15);
+            if (PaperButton(new Rect(right + 352, y + 324, 144, 48), "참가하기", Lilac, enter))
             {
                 if (enter && Event.current.type != EventType.Used) Event.current.Use();
                 if (string.IsNullOrWhiteSpace(address))
@@ -136,34 +135,68 @@ namespace ShampooFairy.Mvp
                 return;
             }
             // Keep the active slider's control ID stable while LAN rooms appear and disappear.
-            DrawVolumes(x + 52, y + 515, 856);
-            DrawRooms(right, y + 128);
+            DrawVolumes(left, y + 396, 948, onPaper: true);
+            DrawRooms(right, y + 111);
             if (Time.unscaledTime < addressHintUntil && address.Length == 0)
-                Center(x + 30, y + 556, 900, 42, "방장에게 받은 IPv4 주소를 입력하세요.", 16, Gold);
-            else Status(x + 30, y + 556, 900, "최대 10명    ·    방을 만들거나 목록에서 참가할 방을 선택하세요.");
-            Center(x, y + 598, 960, 22, "Waterfall Loop & Water Splash  ·  vinish.dev/free-vfx  ·  CC BY 4.0  ·  게임용 변형", 12, Soft);
+                Center(x, y + 427, 960, 42, "방장에게 받은 IPv4 주소를 입력하세요.", 16, TealInk);
+            else Status(x, y + 427, 960, "최대 10명    ·    방을 만들거나 목록에서 참가할 방을 선택하세요.", onPaper: true);
+            Center(x, y + 462, 960, 20, "Waterfall Loop & Water Splash  ·  vinish.dev/free-vfx  ·  CC BY 4.0  ·  게임용 변형", 12, Slate);
         }
 
-        private static void DrawParty(float x, float y)
+        private bool PaperButton(Rect rect, string label, Color accent, bool submit = false)
         {
-            for (var i = 0; i < 4; i++)
+            Fill(new Rect(rect.x - 2, rect.y - 2, rect.width + 4, rect.height + 6), Ink.linear, 14);
+            return Button(rect, label, true, accent, submit);
+        }
+
+        private void DrawHomePaper(float x, float y)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            roomTissue ??= Resources.Load<Texture2D>("RoomTissue");
+            fairyLogo ??= Resources.Load<Texture2D>("FairyLogo");
+            var paper = new Rect(x - 110, y - 66, 1180, 618);
+            Fill(new Rect(x - 60, y + 12, 1080, 490), Color.white, 42);
+            if (roomTissue != null)
             {
-                var rise = Mathf.Sin(Time.unscaledTime * 1.8f + i * 1.4f);
-                var px = x - 120 + i * 52;
-                Fill(new Rect(px - 14, y + 24, 28, 6), Ink, 3);
-                Bottle(px, y - 5 + rise * 4, Accent(i));
-                Disc(px - 22, y - 21 + rise * 6, 3, Accent(i));
+                // Extend only the center so the bubbles and folded corner keep their proportions.
+                const float edge = .21f;
+                float side = paper.height * roomTissue.width / roomTissue.height * edge;
+                GUI.DrawTextureWithTexCoords(new Rect(paper.x, paper.y, side, paper.height),
+                    roomTissue, new Rect(0, 0, edge, 1));
+                GUI.DrawTextureWithTexCoords(new Rect(paper.x + side, paper.y, paper.width - 2 * side, paper.height),
+                    roomTissue, new Rect(edge, 0, 1 - 2 * edge, 1));
+                GUI.DrawTextureWithTexCoords(new Rect(paper.xMax - side, paper.y, side, paper.height),
+                    roomTissue, new Rect(1 - edge, 0, edge, 1));
             }
-            var virus = new Vector2(x + 111, y - 4 + 5 * Mathf.Cos(Time.unscaledTime * 2));
-            for (int i = 0; i < 8; i++)
+            var title = new Rect(x + 23, y + 1, 330, 105);
+            if (fairyLogo != null) GUI.DrawTexture(title, fairyLogo, ScaleMode.ScaleToFit);
+            else Center(title.x, title.y, title.width, title.height, gameTitle, 39, Ink);
+            for (int i = 0; i < 21; i++) Disc(x + 414, y + 120 + 12 * i, 2, Soft.linear);
+            Fill(new Rect(x + 6, y + 390, 948, 2), Soft.linear, 1);
+        }
+
+        private void DrawHomeCast(float x, float y)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            // Same order as Names and the lobby role IDs.
+            homeCast ??= new[]
             {
-                var angle = i * Mathf.PI / 4 + Time.unscaledTime * .4f;
-                Disc(virus.x + Mathf.Cos(angle) * 20, virus.y + Mathf.Sin(angle) * 20, 6, Peach);
+                Resources.Load<Texture2D>("HomeCast/Shampoo"),
+                Resources.Load<Texture2D>("HomeCast/Rinse"),
+                Resources.Load<Texture2D>("HomeCast/Soap"),
+                Resources.Load<Texture2D>("HomeCast/Bleach"),
+                Resources.Load<Texture2D>("HomeCast/Virus")
+            };
+            for (var i = 0; i < homeCast.Length; i++)
+            {
+                var cx = x + 104 + i * 200;
+                var rise = 4 * Mathf.Sin(Time.unscaledTime * 1.8f + i * 1.4f);
+                if (homeCast[i] != null)
+                    GUI.DrawTexture(new Rect(cx - 99, y - 224 + rise, 198, 198), homeCast[i], ScaleMode.ScaleToFit);
+                var tint = i == 4 ? Lilac : Accent(i);
+                Fill(new Rect(cx - 53, y - 37, 106, 34), new Color32(9, 10, 28, 250), 17);
+                Center(cx - 53, y - 37, 106, 34, Names[i], 18, tint);
             }
-            Disc(virus.x, virus.y, 20, Peach);
-            Disc(virus.x - 7, virus.y - 2, 4, Ink);
-            Disc(virus.x + 7, virus.y - 2, 4, Ink);
-            Disc(virus.x, virus.y + 7, 3, Ink);
         }
 
         private void DrawRooms(float x, float y)
@@ -172,36 +205,37 @@ namespace ShampooFairy.Mvp
             var count = Lan.Rooms.Count;
             var pages = Mathf.Max(1, (count + perPage - 1) / perPage);
             roomPage = Mathf.Clamp(roomPage, 0, pages - 1);
-            Label(x, y, 278, 38, "같은 네트워크의 방", 23, Color.white, true);
+            Fill(new Rect(x - 3, y + 24, 215, 10), Lilac, 5);
+            Label(x, y, 278, 38, "같은 네트워크의 방", 24, Ink, true);
             if (pages > 1)
             {
                 if (Button(new Rect(x + 354, y, 36, 35), "<", false)) roomPage = (roomPage + pages - 1) % pages;
-                Center(x + 390, y, 70, 35, $"{roomPage + 1} / {pages}", 15, Soft);
+                Center(x + 390, y, 70, 35, $"{roomPage + 1} / {pages}", 15, Slate);
                 if (Button(new Rect(x + 460, y, 36, 35), ">", false)) roomPage = (roomPage + 1) % pages;
             }
             else
             {
-                Disc(x + 398, y + 19, 4 + Mathf.Sin(Time.unscaledTime * 3), Mint);
-                Right(x + 411, y, 85, 38, count > 0 ? $"{count}개 발견" : "검색 중", 16, Mint);
+                Disc(x + 398, y + 19, 4 + Mathf.Sin(Time.unscaledTime * 3), TealInk.linear);
+                Right(x + 411, y, 85, 38, count > 0 ? $"{count}개 발견" : "검색 중", 16, TealInk);
             }
             if (count == 0)
             {
-                Center(x, y + 90, 496, 34, "아직 열린 방이 없어요", 19, Color.white);
-                Center(x, y + 129, 496, 29, "목록은 자동으로 갱신돼요. IP로 직접 참가해도 돼요.", 15, Soft);
+                Center(x, y + 74, 496, 34, "아직 열린 방이 없어요", 19, Ink);
+                Center(x, y + 111, 496, 29, "목록은 자동으로 갱신돼요. IP로 직접 참가해도 돼요.", 15, Slate);
             }
             for (int i = 0; i < perPage && roomPage * perPage + i < count; i++)
             {
                 var room = Lan.Rooms[roomPage * perPage + i];
-                var row = new Rect(x, y + 50 + i * 60, 496, 54);
+                var row = new Rect(x, y + 40 + i * 48, 496, 44);
                 bool join = !room.Playing && room.Humans < 10;
                 bool over = join && row.Contains(Event.current.mousePosition);
                 Fill(row, over ? Slate : Panel, 11);
-                Disc(x + 17, row.y + 27, 4, join ? Mint : Soft);
+                Disc(x + 17, row.center.y, 4, join ? Mint : Soft);
                 var title = string.IsNullOrWhiteSpace(room.Name) ? "버블 저택" : room.Name;
-                Label(x + 32, row.y + 3, 288, 26, title, title.Length > 16 ? 14 : 17, Color.white, true);
-                Label(x + 32, row.y + 27, 292, 23, room.Ip, 14, Soft);
-                Center(x + 320, row.y, 74, 54, $"{room.Humans} / 10", 15, Soft);
-                Center(x + 397, row.y, 94, 54, room.Playing ? "경기 중" : join ? "참가" : "정원 마감",
+                Label(x + 32, row.y + 1, 288, 23, title, title.Length > 16 ? 14 : 17, Color.white, true);
+                Label(x + 32, row.y + 23, 292, 19, room.Ip, 14, Soft);
+                Center(x + 320, row.y, 74, row.height, $"{room.Humans} / 10", 15, Soft);
+                Center(x + 397, row.y, 94, row.height, room.Playing ? "경기 중" : join ? "참가" : "정원 마감",
                     16, join ? Mint : Soft);
                 if (join && Clicked(row))
                 {
@@ -223,10 +257,11 @@ namespace ShampooFairy.Mvp
             if (Button(new Rect(x + 145, y + 191, 190, 48), "연결 취소", false)) Lan.Leave();
         }
 
-        private void Status(float x, float y, float width, string fallback)
+        private void Status(float x, float y, float width, string fallback, bool onPaper = false)
         {
             var info = !string.IsNullOrWhiteSpace(Lan.Status);
-            Center(x, y, width, 42, info ? Lan.Status : fallback, 16, info ? Gold : Soft);
+            var color = onPaper ? (info ? TealInk : Slate) : (info ? Gold : Soft);
+            Center(x, y, width, 42, info ? Lan.Status : fallback, 16, color);
         }
 
         private void DrawLobby()

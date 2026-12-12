@@ -12,10 +12,11 @@ namespace ShampooFairy.Mvp
     {
         private enum Packet : byte
         {
-            Join, Rejected, Lobby, Prefer, Start, Input, State, Bot, Notice, Effect, Heartbeat, Hit, Bubble
+            Join, Rejected, Lobby, Prefer, Start, Input, State, Bot, Notice, Effect, Heartbeat, Hit, Bubble, Gesture
         }
 
-        private const uint Protocol = 0x394E4653; // SFN9: shared v26 furniture grid and host-owned incapacitation.
+        // SFN + version byte. Discovery and direct joins must agree on gesture packets.
+        private const uint Protocol = 0x004E4653u | ((uint)ManorWire.Version << 24);
         private readonly MvpMatch match;
         private ManorWire wire;
         private readonly Dictionary<int, double> heard = new();
@@ -379,6 +380,16 @@ namespace ShampooFairy.Mvp
             });
         }
 
+        // The guest can still be interpolating an older pose when the gesture arrives.
+        internal void Gesture(int slot, bool thrown, Vector3 origin, Vector3 target)
+        {
+            Send(Packet.Gesture, w => {
+                w.Write((byte)slot); w.Write(thrown);
+                w.Write(origin.x); w.Write(origin.y); w.Write(origin.z);
+                w.Write(target.x); w.Write(target.y); w.Write(target.z);
+            });
+        }
+
         internal void Effect(LanFx fx, int slot, Vector3 v, Color32 color)
         {
             Send(Packet.Effect, w => {
@@ -519,6 +530,16 @@ namespace ShampooFairy.Mvp
                     var position = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
                     var velocity = burst ? Vector3.zero : new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
                     match.ReceiveBubble(bubbleId, position, velocity, burst);
+                    return;
+                case Packet.Gesture when Stage == LanStage.Game:
+                    int owner = reader.ReadByte();
+                    bool thrown = reader.ReadBoolean();
+                    var origin = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+                    var target = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+                    if (owner >= match.Actors.Count || !match.Actors[owner].IsVirus ||
+                        !(origin.sqrMagnitude < 10000f && target.sqrMagnitude < 10000f))
+                        throw new InvalidDataException("Invalid virus gesture.");
+                    match.Actors[owner].VirusAction.Play(thrown, origin, target);
                     return;
                 case Packet.Effect when Stage == LanStage.Game:
                     var fx = (LanFx)reader.ReadByte();

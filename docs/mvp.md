@@ -1,17 +1,17 @@
-# 샴푸요정 · 버블 저택
+# 샴푸의 요정
 
-**v30 · 2026-12-13**  [기획 문서](shampoo_fairy_GDD_v0.3.md)의 포탈과 감염체 규칙을 시험하는 **2D·3D LAN 대전**이다. 같은 네트워크에서 방장을 포함해 최대 10명이 함께 플레이할 수 있다. 혼자서 봇과 연습할 수도 있다.
+**v31 · 2026-12-13**  [기획 문서](shampoo_fairy_GDD_v0.3.md)의 포탈과 감염체 규칙을 시험하는 **2D·3D LAN 대전**이다. 같은 네트워크에서 방장을 포함해 최대 10명이 함께 플레이할 수 있다. 혼자서 봇과 연습할 수도 있다.
 
 **Tab**을 누르거나 **Esc → 내 시점**에서 2D와 3D 1인칭을 바꾼다. 같은 경기에서 한 명은 2D로, 다른 한 명은 3D로 플레이할 수 있다. 스턴으로 행동할 수 없는 동안에만 자동 관전한다. 싱글·LAN 모두 라운드 중에는 역할이 고정된다. **T**나 **숫자 1~4**를 눌러도 팀이나 캐릭터가 바뀌지 않는다.
 
-![같은 네트워크에 열린 거품 파티 방을 발견한 참가자의 첫 화면](images/manor-lan-found.png)
+![샴푸의 요정 로고 아래 한 장의 휴지 위에 방 만들기, 방 목록과 소리 설정이 놓인 시작 화면](images/manor-home.png)
 
 ## 시작하기
 
-플레이할 때는 Unity 설치가 필요 없다. 각자 운영체제에 맞는 **v30** 파일을 받아 압축을 전부 푼다. 빌드와 공유용 ZIP은 `ShampooFairy/Builds/`에 저장하며 Git에서 제외한다.
+플레이할 때는 Unity 설치가 필요 없다. 각자 운영체제에 맞는 **v31** 파일을 받아 압축을 전부 푼다. 빌드와 공유용 ZIP은 `ShampooFairy/Builds/`에 저장하며 Git에서 제외한다.
 
-- **Windows x64**에서는 `Bubble Manor v30 Windows x64.zip`을 모두 압축 해제하고 폴더 안의 `Bubble Manor v30.exe`를 실행한다. 실행 파일과 `Bubble Manor v30_Data`, `MonoBleedingEdge`, `UnityPlayer.dll`을 같은 폴더에 그대로 둔다. 방화벽에서 물어보면 함께 플레이하는 신뢰할 수 있는 개인 네트워크에서만 통신을 허용한다.
-- **Apple Silicon Mac**에서는 `Bubble Manor v30.zip`의 `Bubble Manor v30.app`을 연다.
+- **Windows x64**에서는 `Bubble Manor v31 Windows x64.zip`을 모두 압축 해제하고 폴더 안의 `Bubble Manor v31.exe`를 실행한다. 실행 파일과 `Bubble Manor v31_Data`, `MonoBleedingEdge`, `UnityPlayer.dll`을 같은 폴더에 그대로 둔다. 방화벽에서 물어보면 함께 플레이하는 신뢰할 수 있는 개인 네트워크에서만 통신을 허용한다.
+- **Apple Silicon Mac**에서는 `Bubble Manor v31.zip`의 `Bubble Manor v31.app`을 연다.
 - Unity 6000.7.0f1에서는 `ShampooFairy` 프로젝트를 열고 **Tools → Shampoo Fairy → Portal House → Open scene**을 선택한 뒤 Play를 누른다. 씬은 [PortalHouse.unity](../ShampooFairy/Assets/Scenes/PortalHouse.unity)다.
 
 ## 내 시점 선택
@@ -35,11 +35,11 @@
 
 ## 같은 LAN에서 경기하기
 
-**방장과 참가자 모두 v30을 실행한다.** 방 검색에는 Beacon 9, 경기 통신에는 SFN9을 쓴다. 가구 위치와 충돌 판정을 일치시키기 위해 이전 버전과는 연결되지 않는다. 방장이 이동·스킬·스턴을 판정하며 참가자는 각자 2D나 3D 시점을 선택한다.
+**방장과 참가자 모두 v31을 실행한다.** 방 검색에는 Beacon 10, 경기 통신에는 SFN 10을 쓴다. 가구 배치와 바이러스 액션 동기화 방식이 달라 이전 버전과는 연결되지 않는다. 방장이 이동·스킬·스턴을 판정하며 참가자는 각자 2D나 3D 시점을 선택한다.
 
 1. 모두 같은 공유기의 Wi-Fi 또는 유선망에 연결한다. 시스템에서 로컬 네트워크 접근이나 수신 연결 허용 여부를 물으면 이 게임에 허용한다.
 2. 방장은 닉네임과 방 이름을 입력하고 **방 만들기**를 누른다. 비워 두면 자동으로 이름을 정한다. 한 컴퓨터에서 한 방을 열 수 있다.
-3. 참가자는 목록에서 방을 누른다. 목록에 안 보이면 방장이 대기실에서 **주소 복사**로 전달한 IPv4 주소를 입력하고 **참가하기**를 누른다.
+3. 참가자는 [목록에서 방을 누른다](images/manor-lan-found.png). 목록에 안 보이면 방장이 대기실에서 **주소 복사**로 전달한 IPv4 주소를 입력하고 **참가하기**를 누른다.
 4. 각자 **내 희망 역할**을 고르고 **현재 배정**을 확인한다. 희망 역할이 겹치면 먼저 들어온 사람이 우선이며 나머지는 같은 팀의 빈자리부터 배정한다. 자동 배정은 남은 자리를 채운다. 참가자가 바뀌면 시작 전까지 배정이 바뀔 수 있다.
 5. 방장이 시작 포탈 수와 추가 생성 횟수를 정하고 **경기 시작**을 누르면 같은 맵에서 경기가 시작된다. 진행 중인 방은 참가할 수 없다. 다음 경기는 방장이 **모두 대기실로**를 눌러 준비한다.
 
@@ -78,10 +78,20 @@
 ## 점프와 정화
 
 - **Space**를 누르면 요정과 바이러스 모두 약 0.95m 높이로 점프한다. 공중에서도 이동할 수 있다. 3D에서는 1인칭 시점이 캐릭터를 따라간다. 다시 점프하려면 착지 후 키를 새로 누른다. 포탈을 열거나 봉쇄하는 동안은 점프할 수 없다. [점프할 때의 시야](images/manor-jump.png)
-- 요정이 **마우스 오른쪽 버튼**이나 **Enter**를 누르고 있으면 굵은 물줄기 하나가 폭포처럼 넓게 퍼진다. 전체 분사각은 72도다. [폭포와 물보라 에셋](third-party-assets.md#정화-물줄기)을 물줄기와 충돌 위치에 적용했다. 보라색 점액을 따라 조준 방향을 바꾸면 물이 닿은 바닥이 연속으로 정화된다. [분사 화면](images/manor-pump.png) · [가까운 바닥](images/manor-pump-near.png) · [먼 바닥](images/manor-pump-far.png)
+- 요정이 **마우스 오른쪽 버튼**이나 **Enter**를 누르고 있으면 둥근 물줄기 하나가 72도 부채꼴로 퍼진다. 물줄기를 따라 비눗방울이 튀고 닿은 곳에 흰 거품이 생긴다. [폭포와 물보라 에셋](third-party-assets.md#정화-물줄기)을 물줄기와 충돌 위치에 적용했다. 보라색 점액을 따라 조준 방향을 바꾸면 물이 닿은 바닥이 연속으로 정화된다. [분사 화면](images/manor-pump.png) · [가까운 바닥](images/manor-pump-near.png) · [먼 바닥](images/manor-pump-far.png)
 - 3D에서는 조준점 아래 막대로 한 펌프의 잔량을 확인한다. **한 번 누르면 최대 0.85초** 분사되고, 일찍 놓으면 즉시 멈춘다. 숫자패드 Enter도 사용할 수 있다. 여러 키와 버튼을 함께 눌러도 한 펌프만 나간다. 다음 분사는 정화에 쓰는 키와 버튼을 모두 놓았다가 다시 누르면 시작한다.
 - 분사 시간에 따라 에너지를 초당 5씩 쓴다. 한 펌프를 끝까지 쓰면 4.25가 든다. 공중이나 벽을 향해 쏴도 에너지는 소모되며 벽 뒤의 바닥은 정화되지 않는다. 에너지가 바닥나면 민트색 보급품을 찾아 충전한다.
-- **샴푸 Q**는 전방에 거품을 부채꼴로 퍼뜨린다. 맞은 바이러스는 4초 동안 화면이 거의 다 가려지고 이동 속도가 25% 줄어든다. 마지막 0.68초 동안 거품이 하나씩 터진다. 그동안 미니맵과 조준점은 숨겨지고, 경기 시간과 오염도, 거품이 걷힐 때까지 남은 시간은 보인다. [거품 발사](images/manor-wave.png) · [피격 직후](images/manor-foam.png) · [시야 회복 중](images/manor-clearing.png)
+- **샴푸 Q**는 전방에 거품을 부채꼴로 퍼뜨린다. 맞은 바이러스는 4초 동안 시야가 가려지고 이동 속도가 25% 줄어든다. 화면 일곱 곳에 시간차를 두고 붙은 [거품 그림](../ShampooFairy/Assets/MVP/Resources/LensSuds.png)이 약 0.6초 만에 하나로 이어진다. 중앙은 가려지고 가장자리 틈으로는 배경이 조금 보인다. 마지막 0.68초 동안 거품이 걷힌다. 그동안 미니맵과 조준점은 숨겨지고, 경기 시간과 오염도, 거품이 걷힐 때까지 남은 시간은 보인다. [거품 발사](images/manor-wave.png) · [피격 직후](images/manor-foam-start.png) · [번지는 중](images/manor-foam-spread.png) · [중앙이 덮인 모습](images/manor-foam.png) · [시야 회복 중](images/manor-clearing.png)
+
+## 바이러스의 진흙 배트와 슬라임 폭탄
+
+[두 시점의 액션 영상](../output/VirusProps/VirusActions.mp4) · [방향별 소품과 액션 원화](../output/VirusProps/index.html)
+
+**혼자 플레이 → 바이러스 → 경기 시작**을 선택한다. **Tab**으로 2D와 3D를 바꿔도 동작은 이어진다.
+
+- **좌클릭**하면 조준한 감염체를 포획하거나 요정의 정화를 차단한다. 가까운 포탈 입구를 정확히 조준하면 개방을 시작한다. 빈 곳을 클릭하면 진흙 배트를 휘둘러 바닥에 진흙을 튀긴다.
+- **우클릭**하면 보유한 오염 폭탄을 한 개 사용한다. 재고가 없을 때는 슬라임이 포물선을 그리며 날아가 터지는 연출만 보인다. **R**은 오염 폭탄만 사용하고 **Enter**는 재고와 관계없이 슬라임 연출만 재생한다.
+- 진흙과 슬라임 연출은 오염도·에너지·포탈 횟수에 영향을 주지 않는다. 다음 연출은 동작이 끝난 뒤 다시 눌러 시작한다. LAN에서는 방장이 정한 출발점과 착지점을 양쪽이 공유한다.
 
 ## 감염체가 남기는 점액
 
@@ -109,7 +119,7 @@
 
 1. **좌클릭으로 포획한다.** 6m 안에서 요정과 감염체가 겹쳐 보이면 조준점에 더 잘 맞는 대상을 선택한다. 3D에서는 조준점에 ‘감염체 포획’이 뜨는지 확인한다. 포획 대기시간은 0.16초라서 정화 차단이 재사용 대기 중이어도 감염체를 잡을 수 있다.
 2. **바이러스 패널에서 포획 수와 폭탄 수를 확인한다.** 두 수치는 바이러스마다 따로 쌓인다. 예를 들어 한 명이 23마리를 포획하고 한 번도 던지지 않았다면 폭탄 2개와 다음 폭탄까지의 진행도 3/10이 표시된다. 보유 상한은 없으며 새 경기를 시작하면 모두 0으로 돌아간다.
-3. **우클릭 또는 R**을 한 번 눌러 조준한 방향으로 폭탄 하나를 던진다. Enter는 요정의 정화 전용이다. 폭탄이 터지면 충돌 지점의 바닥 칸을 중심으로 **반경 20칸(15m)** 안에서 걸을 수 있는 모든 칸이 진한 보라색으로 바뀐다. 오염 한 칸의 한 변은 0.75m다. 각 칸은 최대 오염도인 2점이 되며 평소처럼 정화할 수 있다.
+3. **우클릭 또는 R**을 한 번 눌러 조준한 방향으로 폭탄 하나를 던진다. 바이러스의 Enter는 오염 폭탄을 소비하지 않고 슬라임 연출만 재생한다. 폭탄이 터지면 충돌 지점의 바닥 칸을 중심으로 **반경 20칸(15m)** 안에서 걸을 수 있는 모든 칸이 진한 보라색으로 바뀐다. 오염 한 칸의 한 변은 0.75m다. 각 칸은 최대 오염도인 2점이 되며 평소처럼 정화할 수 있다.
 
 **폭탄에 가장 먼저 직접 맞은 요정 한 명만 30초 동안 관전한다.** 주변 요정은 오염 범위 안에 있어도 계속 움직일 수 있다. 바닥이나 벽, 가구에 먼저 닿으면 바닥만 오염된다.
 
@@ -153,9 +163,10 @@ WASD와 방향키는 같은 동작을 한다. [내 시점 선택](#내-시점-�
 | --- | --- |
 | 마우스, WASD 또는 방향키 | 2D는 커서 조준과 화면 기준 이동, 3D는 시점 회전과 시선 기준 이동 |
 | Space | 점프 |
-| 좌클릭 | 요정은 감염체 제거, 바이러스는 조준한 대상에 따라 감염체 포획 또는 요정 정화 차단. 바이러스와 락스는 가까운 포탈과 상호작용 |
+| 좌클릭 | 요정은 감염체 제거, 바이러스는 조준한 대상에 따라 감염체 포획 또는 요정 정화 차단. 바이러스와 락스는 가까운 포탈과 상호작용. 바이러스가 빈 곳을 누르면 진흙 배트 연출 |
 | 요정 우클릭 또는 Enter 길게 누르기 | 한 펌프 동안 부채꼴로 퍼지는 물줄기로 바닥 정화. 다음 분사는 다시 누르기 |
-| 바이러스 우클릭 또는 R | 오염 폭탄 1개 투척 |
+| 바이러스 우클릭 | 오염 폭탄 1개 투척. 재고가 비면 슬라임 연출 |
+| 바이러스 R / Enter | R은 오염 폭탄 전용, Enter는 슬라임 연출 전용 |
 | 관전 중 A·D 또는 ←·→ | 같은 팀의 생존 캐릭터로 관전 시점 전환 (스턴 중에만 가능) |
 | Q | 샴푸 거품으로 시야 방해, 린스 둔화와 아군 가속, 비누 강타, 락스 직격 제압, 바이러스 포탈 생성 |
 | E | 샴푸·린스·비누는 20초 정지, 락스는 영구 봉쇄, 바이러스는 포탈 개방 |
@@ -259,12 +270,12 @@ Unity에서 **Shampoo Fairy → Dimensions**를 연다. [시점 검사 코드](.
 | `-batchmode -executeMethod ShampooFairy.Mvp.Editor.ManorDimensionChecks.TestLanDimensionsBatch` | 2D와 3D가 함께 플레이하는 LAN 검사 |
 | `-batchmode -quit -buildTarget StandaloneWindows64 -executeMethod ShampooFairy.Mvp.Editor.MvpValidation.BuildWindowsProbe` | Windows용 LAN 검사용 앱 생성 |
 | `-batchmode -quit -executeMethod ShampooFairy.Mvp.Editor.MvpValidation.BuildLanProbe` | 서로 다른 프로세스에서 방장과 참가자를 자동 조작할 수 있는 별도의 검사용 앱 생성 |
-| `-batchmode -quit -executeMethod ShampooFairy.Mvp.Editor.MvpValidation.BuildMac` | `Builds/Bubble Manor v30.app` 생성 |
-| `-batchmode -quit -buildTarget StandaloneWindows64 -executeMethod ShampooFairy.Mvp.Editor.MvpValidation.BuildWindows` | `Builds/Bubble Manor v30 Windows x64/Bubble Manor v30.exe`와 실행에 필요한 파일 생성 |
+| `-batchmode -quit -executeMethod ShampooFairy.Mvp.Editor.MvpValidation.BuildMac` | `Builds/Bubble Manor v31.app` 생성 |
+| `-batchmode -quit -buildTarget StandaloneWindows64 -executeMethod ShampooFairy.Mvp.Editor.MvpValidation.BuildWindows` | `Builds/Bubble Manor v31 Windows x64/Bubble Manor v31.exe`와 실행에 필요한 파일 생성 |
 
 Mac에서 Windows용으로 빌드할 때는 해당 Unity 에디터에 **Windows Build Support (Mono)** 모듈을 설치한다. 배포할 때는 이름이 `_BackUpThisFolder_ButDontShipItWithYourGame`으로 끝나는 백업 폴더를 제외하고 Windows 빌드 폴더 전체를 ZIP으로 압축한다.
 
-Mac 빌드 후에는 로컬 네트워크 안내 문구가 들어간 앱에 다시 서명한다. 로컬 테스트용 서명 예시는 `codesign --force --deep --sign - "Builds/Bubble Manor v30.app"`이다. 공유용 ZIP은 로컬 서명만 적용한 테스트 빌드이므로 다른 Mac에서 macOS가 실행을 제한할 수 있다.
+Mac 빌드 후에는 로컬 네트워크 안내 문구가 들어간 앱에 다시 서명한다. 로컬 테스트용 서명 예시는 `codesign --force --deep --sign - "Builds/Bubble Manor v31.app"`이다. 공유용 ZIP은 로컬 서명만 적용한 테스트 빌드이므로 다른 Mac에서 macOS가 실행을 제한할 수 있다.
 
 [별도 프로세스 검사](../ShampooFairy/Assets/MVP/Scripts/ManorLanProbe.cs)는 `Builds/Bubble Manor Probe.app`에 로컬 서명 후 실행 파일을 같은 Mac에서 두 번 실행한다. 한쪽은 `-manorHost`, 다른 쪽은 `-manorGuest`를 지정하고 각각 `-logFile`에 서로 다른 절대 경로를 넣는다. 다른 LAN 검사와 같은 포트를 사용하므로 순차적으로 실행한다. 두 로그에 같은 시드와 `PROBE_DONE success=True`, `blocked=True`, `direct=True`, `protection=True`가 남고 양쪽의 `switches` 값이 6 이상인지 확인한다. 화면을 캡처할 수 없는 환경에서는 두 프로세스에 `-manorNoCapture`를 추가한다. 로컬 테스트의 방 주소는 `127.0.0.1`이다. 다른 컴퓨터에서는 방장 대기실에 표시된 LAN 주소를 쓴다. 일반 게임 빌드에서는 이 자동 조작 코드가 제외된다.
 
@@ -272,12 +283,13 @@ Mac 빌드 후에는 로컬 네트워크 안내 문구가 들어간 앱에 다�
 
 Unity Input System의 가상 마우스와 키보드로 실제 입력 코드를 실행한다. 일반 Enter와 숫자패드 Enter, 우클릭을 겹쳐 누를 때의 분사량, LAN 참가자가 Enter로 정화한 결과가 방장과 일치하는지 확인한다. 분사 중 피격과 20초 제한 종료, 재입력, 양쪽 화면의 차단 시간도 검사한다.
 
+- [바이러스 연출 검사](../ShampooFairy/Assets/MVP/Editor/ManorDimensionChecks.cs)에서 우클릭 시 보유량에 따라 한 동작만 실행되는지 확인한다. 2D에서 투척하고 3D로 전환한 뒤 다시 2D로 돌아와도 슬라임의 비행과 착지 연출이 이어져야 한다.
 - [오염 폭탄 테스트](../ShampooFairy/Assets/MVP/Editor/ManorBombChecks.cs)에서 10마리마다 지급, 중복 포획 방지, 우클릭과 R 입력, 반경 20칸 경계와 중복 오염, 장애물, 관전 시점 전환과 제자리 부활을 확인한다. LAN에서는 방장과 참가자가 역할을 바꿔 가며 포획·직격·오염·부활이 양쪽에서 일치하는지 검사한다.
 - [미니맵 테스트](../ShampooFairy/Assets/MVP/Editor/ManorMinimapChecks.cs)에서 동서남북과 대각선, 시점 상하 한계, 359도와 전술 지도 방향을 확인한다.
 - [이동 테스트](../ShampooFairy/Assets/MVP/Editor/ManorMovementChecks.cs)에서 시점 여섯 방향, 키 조합과 반전, 시점 회전 중 전진, 메뉴와 지도 복귀, 앱 전환 단축키를 검사한다. [LAN 검사](../ShampooFairy/Assets/MVP/Editor/ManorLanChecks.cs)는 공격 직후 정지와 분사 중 회전, 지연된 위치 보정을 포함한다.
 - [플레이 테스트](../ShampooFairy/Assets/MVP/Editor/MvpPlaymode.cs)에서 Space 점프와 착지, 시점 변화, 경기 중 역할 고정, 이동 충돌을 확인한다. 오염 점수, 보급, 포탈 개방·봉쇄, 샴푸 피격, 제압·복귀와 10초 무적, 8 대 2 재시작, 연습 모드와 시간제 봇 경기도 검사한다.
 - [음향 테스트](../ShampooFairy/Assets/MVP/Editor/ManorAudioChecks.cs)에서 배경음 반복, 효과음 로딩과 동작별 재생, 음소거, 재경기 시 중복 재생 여부를 확인한다.
-- [펌프 테스트](../ShampooFairy/Assets/MVP/Editor/MvpPumpValidation.cs)에서 실제 카메라에 찍힌 한 줄기의 폭이 진행 방향을 따라 넓어지는지 측정한다. 움직이는 감염체 조준, 분사 범위 안팎의 정화, 한 펌프 제한과 에너지 차감, 재입력, 지도 전환과 벽 차단도 확인한다.
+- [펌프 테스트](../ShampooFairy/Assets/MVP/Editor/MvpPumpValidation.cs)에서 화면 하단의 물줄기 폭이 화면 너비의 30%를 넘고, 앞쪽에서 그 폭의 1.5배 이상으로 넓어지는지 측정한다. 움직이는 감염체 조준, 분사 범위 안팎의 정화, 한 펌프 제한과 에너지 차감, 재입력, 지도 전환과 벽 차단도 확인한다.
 - [모델 테스트](../ShampooFairy/Assets/MVP/Editor/ManorModelChecks.cs)에서 여섯 프리팹 연결과 기존 요정 유지, 원본 메시와 재질 공유, 실제 크기와 방향, 포탈 근접 시야, 전술 지도 전환, 보급품 재생성을 검사한다. 비교 화면은 `Logs/Manor-models.png`에 기록한다.
 
 점프 높이와 분사 폭의 체감, 팀별 승률은 별도 플레이 테스트가 필요하다.

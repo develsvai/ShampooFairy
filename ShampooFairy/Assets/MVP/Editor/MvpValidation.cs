@@ -14,7 +14,7 @@ namespace ShampooFairy.Mvp.Editor
         public static void BuildLanProbe() => BuildDesktopPlayer(BuildTarget.StandaloneOSX, true);
         [MenuItem("Shampoo Fairy/Build/Windows LAN Probe")]
         public static void BuildWindowsProbe() => BuildDesktopPlayer(BuildTarget.StandaloneWindows64, true);
-        [MenuItem("Shampoo Fairy/Build/Windows v30 (2D + 3D)")]
+        [MenuItem("Shampoo Fairy/Build/Windows v31 (2D + 3D)")]
         public static void BuildWindows() => BuildDesktopPlayer(BuildTarget.StandaloneWindows64);
         public static void BuildWindowsBundle() { BuildWindows(); BuildWindowsProbe(); }
 
@@ -37,9 +37,10 @@ namespace ShampooFairy.Mvp.Editor
                 PlayerSettings.defaultScreenWidth=1280;
                 PlayerSettings.defaultScreenHeight=800;
                 PlayerSettings.resizableWindow=true;
-                var name = probe ? "Bubble Manor Probe" : "Bubble Manor v30";
-                PlayerSettings.productName = name;
-                PlayerSettings.SetApplicationIdentifier(target, probe ? "com.shampoofairy.manor.probe" : "com.shampoofairy.manor.v30");
+                var name = probe ? "Bubble Manor Probe" : "Bubble Manor v31";
+                // Keep the release filename separate from the game's display title.
+                if (probe) PlayerSettings.productName = name;
+                PlayerSettings.SetApplicationIdentifier(target, probe ? "com.shampoofairy.manor.probe" : "com.shampoofairy.manor.v31");
                 if (windows && backend != ScriptingImplementation.Mono2x)
                     PlayerSettings.SetScriptingBackend(target, ScriptingImplementation.Mono2x);
                 var output = windows ? $"Builds/{name} Windows x64/{name}.exe" : $"Builds/{name}.app";
@@ -58,6 +59,18 @@ namespace ShampooFairy.Mvp.Editor
                 // cannot bind the bundle identifier or permission text when signing.
                 if (xml.DocumentType != null) xml.RemoveChild(xml.DocumentType);
                 var dict = xml.SelectSingleNode("/plist/dict");
+                // Keep the Korean bundle title. macOS codesign can crash resolving
+                // a Hangul executable path when signing the updated Info.plist.
+                var executable = dict.SelectSingleNode("key[.='CFBundleExecutable']/following-sibling::string[1]");
+                if (executable.InnerText != name)
+                {
+                    var binaries = Path.Combine(output, "Contents", "MacOS");
+                    var source = Path.Combine(binaries, executable.InnerText);
+                    var destination = Path.Combine(binaries, name);
+                    if (File.Exists(destination)) File.Replace(source, destination, null);
+                    else File.Move(source, destination);
+                    executable.InnerText = name;
+                }
                 var usage = dict.SelectSingleNode("key[.='NSLocalNetworkUsageDescription']/following-sibling::string[1]");
                 if (usage == null)
                 {

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>샴푸의 요정 · 바이러스 소품과 액션</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#331344;font-family:"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#f9f3ff}
+main{width:min(94%,942px);margin:clamp(12px,4vh,46px) auto;text-align:center}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;text-align:left;margin:0 5px 18px}
+h1{font-size:clamp(23px,4vw,33px);letter-spacing:-.06em;margin:4px 0 0;font-weight:900}
+strong{color:#893298;font-size:15px;font-weight:800}
+aside{font-size:14px;font-weight:800;background:#fff39f;padding:8px 16px;border:2px solid;border-radius:24px}
+section{border-radius:28px;border:2px solid #4f205f;overflow:hidden;background:radial-gradient(ellipse at 53% 36%,#fffafc,#f2d7ff 84%);box-shadow:0 5px 0 #4f205f}
+.views{display:none;grid-template-columns:1fr 1fr;align-items:end;padding:clamp(10px,3vh,34px) 2% 18px}
+article{display:flex;flex-direction:column;align-items:center;gap:10px;justify-content:flex-end}
+img{max-width:98%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 8px 3px #69247a20)}
+article:first-child img{height:clamp(230px,54vh,540px);width:100%}
+article+article img{height:clamp(160px,38vh,380px);width:100%}
+a{color:inherit;font-weight:800;font-size:clamp(14px,2vw,17px);text-decoration:none;padding:8px;border-radius:12px}
+a:hover{text-decoration:underline}
+small{font-size:12px;color:#884a97;display:block;margin-top:4px}
+nav{display:grid;grid-template-columns:repeat(8,1fr);margin:24px 0 14px;gap:6px}
+label{position:relative;background:white;border-radius:15px;cursor:pointer;padding:13px 1px;font-size:14px;font-weight:bold;border:1px solid #d9c3e6}
+label:hover{background:#f5d7ff}label:has(:checked){background:#4d1c61;color:#fff57b;border-color:#4d1c61}
+label:focus-within{outline:3px solid #b168d1;outline-offset:1px}
+input{position:absolute;opacity:0;width:1px;height:1px}
+footer{font-size:14px;color:#725082;line-height:1.65}
+video{display:block;width:100%;aspect-ratio:16/9;border-radius:22px;background:#291632}
+h2{font-size:22px;letter-spacing:-.04em;text-align:left;margin:30px 0 12px}
+.effects{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px}
+.effects img{display:block;width:100%;height:clamp(115px,20vw,220px);margin:0 auto 16px;object-position:center}
+.effects a{min-width:0}
+@media(max-width:720px){nav{grid-template-columns:repeat(4,1fr)}aside{padding:6px 10px}article+article img{height:min(38vh,56vw)}}
+main:has(#v0:checked) #pair0{display:grid}
+main:has(#v1:checked) #pair1{display:grid}
+main:has(#v2:checked) #pair2{display:grid}
+main:has(#v3:checked) #pair3{display:grid}
+main:has(#v4:checked) #pair4{display:grid}
+main:has(#v5:checked) #pair5{display:grid}
+main:has(#v6:checked) #pair6{display:grid}
+main:has(#v7:checked) #pair7{display:grid}
+</style>
+<main>
+<header><div><strong>샴푸의 요정</strong><h1>바이러스의 진흙 배트와 슬라임 폭탄</h1></div><aside>8방향</aside></header>
+<video controls playsinline preload="metadata" poster="Action.jpg" src="VirusActions.mp4" aria-label="바이러스와 요정의 시점에서 본 배트와 슬라임 폭탄"></video>
+<h2>방향별 소품</h2>
+<section aria-label="선택한 방향의 소품">
+<div class="views" id="pair0"><article><img alt="야구 방망이 정면" src="Bat/Bat-00-Front.png"><a download href="Bat/Bat-00-Front.png">야구 방망이<small>정면 · PNG ↓</small></a></article><article><img alt="슬라임 폭탄 정면" src="SlimeBomb/SlimeBomb-00-Front.png"><a download href="SlimeBomb/SlimeBomb-00-Front.png">슬라임 폭탄<small>정면 · PNG ↓</small></a></article></div>
+<div class="views" id="pair1"><article><img alt="야구 방망이 오른쪽 앞" src="Bat/Bat-01-FrontRight.png"><a download href="Bat/Bat-01-FrontRight.png">야구 방망이<small>오른쪽 앞 · PNG ↓</small></a></article><article><img alt="슬라임 폭탄 오른쪽 앞" src="SlimeBomb/SlimeBomb-01-FrontRight.png"><a download href="SlimeBomb/SlimeBomb-01-FrontRight.png">슬라임 폭탄<small>오른쪽 앞 · PNG ↓</small></a></article></div>
+<div class="views" id="pair2"><article><img alt="야구 방망이 오른쪽" src="Bat/Bat-02-Right.png"><a download href="Bat/Bat-02-Right.png">야구 방망이<small>오른쪽 · PNG ↓</small></a></article><article><img alt="슬라임 폭탄 오른쪽" src="SlimeBomb/SlimeBomb-02-Right.png"><a download href="SlimeBomb/SlimeBomb-02-Right.png">슬라임 폭탄<small>오른쪽 · PNG ↓</small></a></article></div>
+<div class="views" id="pair3"><article><img alt="야구 방망이 오른쪽 뒤" src="Bat/Bat-03-BackRight.png"><a download href="Bat/Bat-03-BackRight.png">야구 방망이<small>오른쪽 뒤 · PNG ↓</small></a></article><article><img alt="슬라임 폭탄 오른쪽 뒤" src="SlimeBomb/SlimeBomb-03-BackRight.png"><a download href="SlimeBomb/SlimeBomb-03-BackRight.png">슬라임 폭탄<small>오른쪽 뒤 · PNG ↓</small></a></article></div>
+<div class="views" id="pair4"><article><img alt="야구 방망이 뒷면" src="Bat/Bat-04-Back.png"><a download href="Bat/Bat-04-Back.png">야구 방망이<small>뒷면 · PNG ↓</small></a></article><article><img alt="슬라임 폭탄 뒷면" src="SlimeBomb/SlimeBomb-04-Back.png"><a download href="SlimeBomb/SlimeBomb-04-Back.png">슬라임 폭탄<small>뒷면 · PNG ↓</small></a></article></div>
+<div class="views" id="pair5"><article><img alt="야구 방망이 왼쪽 뒤" src="Bat/Bat-05-BackLeft.png"><a download href="Bat/Bat-05-BackLeft.png">야구 방망이<small>왼쪽 뒤 · PNG ↓</small></a></article><article><img alt="슬라임 폭탄 왼쪽 뒤" src="SlimeBomb/SlimeBomb-05-BackLeft.png"><a download href="SlimeBomb/SlimeBomb-05-BackLeft.png">슬라임 폭탄<small>왼쪽 뒤 · PNG ↓</small></a></article></div>
+<div class="views" id="pair6"><article><img alt="야구 방망이 왼쪽" src="Bat/Bat-06-Left.png"><a download href="Bat/Bat-06-Left.png">야구 방망이<small>왼쪽 · PNG ↓</small></a></article><article><img alt="슬라임 폭탄 왼쪽" src="SlimeBomb/SlimeBomb-06-Left.png"><a download href="SlimeBomb/SlimeBomb-06-Left.png">슬라임 폭탄<small>왼쪽 · PNG ↓</small></a></article></div>
+<div class="views" id="pair7"><article><img alt="야구 방망이 왼쪽 앞" src="Bat/Bat-07-FrontLeft.png"><a download href="Bat/Bat-07-FrontLeft.png">야구 방망이<small>왼쪽 앞 · PNG ↓</small></a></article><article><img alt="슬라임 폭탄 왼쪽 앞" src="SlimeBomb/SlimeBomb-07-FrontLeft.png"><a download href="SlimeBomb/SlimeBomb-07-FrontLeft.png">슬라임 폭탄<small>왼쪽 앞 · PNG ↓</small></a></article></div>
+</section>
+<nav aria-label="방향 선택"><label><input type="radio" name="direction" id="v0" checked>정면</label><label><input type="radio" name="direction" id="v1">오른쪽 앞</label><label><input type="radio" name="direction" id="v2">오른쪽</label><label><input type="radio" name="direction" id="v3">오른쪽 뒤</label><label><input type="radio" name="direction" id="v4">뒷면</label><label><input type="radio" name="direction" id="v5">왼쪽 뒤</label><label><input type="radio" name="direction" id="v6">왼쪽</label><label><input type="radio" name="direction" id="v7">왼쪽 앞</label></nav>
+<footer>방향을 선택하면 두 소품이 함께 돌아갑니다. 소품 이름을 누르면 투명 PNG를 저장할 수 있어요.</footer>
+<h2>타격과 파열</h2>
+<section class="effects" aria-label="액션 원화">
+<a download href="FX/Mud.png"><img alt="갈색 진흙이 양옆으로 튀는 모습" src="FX/Mud.png">진흙 튀기기<small>좌클릭 · PNG ↓</small></a>
+<a download href="FX/Pop.png"><img alt="노란 섬광과 보라색 슬라임" src="FX/Pop.png">슬라임 폭발<small>우클릭 · PNG ↓</small></a>
+</section>
+</main></html>

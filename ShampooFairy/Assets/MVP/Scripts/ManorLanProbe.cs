@@ -12,7 +12,7 @@ namespace ShampooFairy.Mvp
     // with -manorHost and -manorGuest respectively and distinct absolute -logFile paths.
     internal sealed class ManorLanProbe : MonoBehaviour
     {
-        private static bool host, jumped, cast, paused, fired, thrown, capture;
+        private static bool host, jumped, cast, paused, fired, thrown, capture, slime;
         private float deadline;
         private string directory;
         private MvpMatch game;
@@ -35,6 +35,11 @@ namespace ShampooFairy.Mvp
             if (flat) input.Keys |= ActionKey.ScreenAxes;
             if (host)
             {
+                if (!slime && m.Elapsed > .18f)
+                {
+                    slime = true;
+                    input.Keys |= ActionKey.Press | ActionKey.Bomb;
+                }
                 if (m.Elapsed > 6.15f) input.Pitch = 3.65f;
                 if (!thrown && m.Elapsed > 6.65f)
                 {
@@ -102,7 +107,7 @@ namespace ShampooFairy.Mvp
             bool air = false, skill = false, moved = false, hit = false;
             var initial = game.Actors[0].transform.position;
             bool placed = false, checkedPause = false, checkedBlock = false, duel = false;
-            bool armed = false, observed = false, flatSpray = false;
+            bool armed = false, observed = false, flatSpray = false, flatFoam = false, flatSlime = false;
             int switches = 0;
             bool lastFlat = game.FlatView;
             bool returned = false, protection = false;
@@ -128,6 +133,17 @@ namespace ShampooFairy.Mvp
                     captured = true;
                     if (capture) yield return new WaitForEndOfFrame();
                     yield return Shot("game");
+                }
+                if (!host && !flatSlime && game.Playing2D && game.Elapsed > .5f &&
+                    game.Actors.Any(a => a.IsVirus && a.VirusAction.Flying))
+                {
+                    flatSlime = true;
+                    yield return Shot("flat-slime");
+                }
+                if (host && !flatFoam && game.Playing2D && game.FoamOnScreen && game.Elapsed > 1.75f)
+                {
+                    flatFoam = true;
+                    yield return Shot("flat-foam");
                 }
                 if (!host && !flatSpray && game.Playing2D && game.Spraying && game.Elapsed > 2.08f)
                 {

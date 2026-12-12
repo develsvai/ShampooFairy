@@ -424,7 +424,8 @@ namespace ShampooFairy.Mvp.Editor
             virus.Teleport(origin);
             Frame();
             Frame(2);
-            check(virus.Bombs == 0 && fairy.Alive, "2D right click spends one bomb");
+            check(virus.Bombs == 0 && fairy.Alive && !virus.VirusAction.Busy && m.BubbleEffectCount == 1,
+                "2D right click spends one bomb without also starting a cosmetic throw");
             Frame(0, Key.Tab);
             for (int i = 0; i < 5; i++) m.Tick(.05f);
             check(m.FirstPerson && !fairy.Alive && m.Grid.InfectionScore > 0,
@@ -435,6 +436,23 @@ namespace ShampooFairy.Mvp.Editor
             Frame(0, Key.R);
             Frame(0, Key.R);
             check(m.Playing2D && virus.Bombs == 1, "holding R in 2D throws once");
+            m.BeginRound(4, 1, 1, 5, 4);
+            virus = m.Selected;
+            virus.Teleport(origin);
+            Frame();
+            Frame(2);
+            var action = virus.VirusAction;
+            check(action.Flying && m.BubbleEffectCount == 0 && virus.Bombs == 0,
+                "empty right click in 2D uses only the cosmetic throw");
+            for (var i = 0; i < 5; i++) m.Tick(.05f);
+            var p = action.BallPosition;
+            Frame(0, Key.Tab);
+            check(m.FirstPerson && action.Flying && action.BallPosition == p && action.FlyingSprite != null,
+                "switching to 3D preserves the same slime trajectory and frame");
+            Frame(); Frame(0, Key.Tab);
+            for (var i = 0; i < 22 && !action.Splashing; i++) m.Tick(.05f);
+            check(m.Playing2D && action.Splashing && m.BubbleEffectCount == 0 && m.Grid.InfectionScore == 0,
+                "switching back to 2D preserves cosmetic impact without contaminating the map");
         }
 
         private static void CheckFlatFairy(MvpMatch m, Keyboard keyboard, Mouse mouse, Action<bool, string> check)

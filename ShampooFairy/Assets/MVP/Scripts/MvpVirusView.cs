@@ -220,7 +220,7 @@ namespace ShampooFairy.Mvp
                     !BlocksWorldInput(screen, match.Selected.IsVirus))
                     DrawReticle(match.Selected, pointer.x, pointer.y);
             }
-            if (match.FoamOnScreen) DrawVirusFoam();
+            match.DrawFlatFoam(new Rect(0, 0, W, H));
             if (!FlatOverview)
             {
                 Fill(FlatBadge, Panel, 12);
@@ -336,16 +336,5 @@ namespace ShampooFairy.Mvp
                 1 - crop.yMax / texture.height, crop.width / texture.width, crop.height / texture.height));
         }
 
-        private void DrawVirusFoam()
-        {
-            // The 3D foam mesh is behind the GUI canvas. Preserve blindness in this dimension too.
-            float alpha = Mathf.Clamp01(match.Selected.BlindRemaining / .68f);
-            Fill(new Rect(0, 0, W, H), new Color(.77f, .96f, .91f, alpha));
-            for (int i = 0; i < 48; i++)
-            {
-                float x = (i * 179.3f) % W, y = (i * 97.7f) % H;
-                Disc(x, y, 26 + i % 6 * 12, new Color(.94f, 1, .99f, alpha * .7f));
-            }
-        }
     }
 }

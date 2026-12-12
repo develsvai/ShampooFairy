@@ -34,12 +34,60 @@ namespace ShampooFairy.Mvp
             }
         }
 
+        private static void DrawPropSprite(Sprite sprite, Vector2 anchor, float height, float angle, float opacity = 1)
+        {
+            float scale = height / sprite.rect.height;
+            var rect = new Rect(-sprite.pivot.x * scale, (sprite.pivot.y - sprite.rect.height) * scale,
+                sprite.rect.width * scale, height);
+            var matrix = GUI.matrix;
+            var color = GUI.color;
+            GUI.matrix = matrix * Matrix4x4.TRS(anchor, Quaternion.Euler(0, 0, angle), Vector3.one);
+            GUI.color = new Color(1, 1, 1, opacity);
+            GUI.DrawTexture(rect, sprite.texture);
+            GUI.color = color;
+            GUI.matrix = matrix;
+        }
+
+        private void DrawVirusGesture(MvpActor actor)
+        {
+            var action = actor.VirusAction;
+            var art = match.Art.VirusProps;
+            if (action.HoldingBat && !FlatOverview)
+            {
+                var pos = actor.transform.position;
+                var hand = VirusPoint(pos) + new Vector2(.47f, -.41f - pos.y) * virusZoom;
+                action.Swing(out float windup, out float sweep);
+                // Body rows start at north, while the prop sheet starts facing the viewer.
+                int side = (12 - FlatAnimation(actor).Direction) % 8;
+                var aim = VirusPoint(action.Target) - hand;
+                float angle = Mathf.LerpAngle(19 + 55 * windup,
+                    Mathf.Atan2(aim.x, -aim.y) * Mathf.Rad2Deg, sweep);
+                DrawPropSprite(art.Bat[side], hand, virusZoom * .93f, angle);
+            }
+            if (action.Flying)
+            {
+                var p = action.BallPosition;
+                var spot = VirusPoint(p);
+                Disc(spot.x, spot.y, .16f * virusZoom, new Color(.12f, .05f, .2f, .38f));
+                spot.y -= p.y * virusZoom;
+                DrawPropSprite(action.FlyingSprite, spot, .86f * virusZoom, 360 * action.FlightProgress);
+            }
+            if (action.Splashing)
+            {
+                float t = action.SplashProgress;
+                float scale = (1 - Mathf.Pow(1 - t, 8)) * (action.Thrown ? 1.85f : .86f);
+                DrawPropSprite(action.Thrown ? art.Pop : art.Mud, VirusPoint(action.Target),
+                    scale * virusZoom, 0, 1 - t * t);
+            }
+        }
+
         private void DrawVirusEffects()
         {
             // These are the already-simulated 3D objects, including effects received over LAN.
             // Reading them preserves wall clipping, lifetime, interruptions and pump contacts.
             foreach (var actor in match.Actors)
             {
+                if (actor.IsVirus && !match.RoundOver) DrawVirusGesture(actor);
                 var water = match.EffectWater(actor);
                 if (!actor.Alive || water == null || !water.Visible) continue;
                 var source = VirusPoint(water.Origin);

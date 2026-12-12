@@ -3,7 +3,7 @@ using UnityEngine.Rendering;
 
 namespace ShampooFairy.Mvp
 {
-    // A single pressure stream opens into a continuous sheet of water.
+    // The round jet opens into a fan. Its top and underside share both outer edges.
     public sealed class MvpSpray
     {
         private const int Columns = 33, Rows = 41;
@@ -14,10 +14,14 @@ namespace ShampooFairy.Mvp
         private readonly Mesh sheet;
         private readonly Material water;
         // The surface and every particle share a single dynamic mesh and draw call.
-        private const int Body = Columns * Rows, Plumes = 24, Drops = 540;
-        private const int Points = Body + (Plumes + Drops) * 4;
+        private const int Top = Columns * Rows, Body = Top + (Columns - 2) * Rows;
+        private const int Plumes = 24, Drops = 540, Suds = 18;
+        private const int Points = Body + (Plumes + Drops + Suds) * 4;
         private readonly Vector3[] vertices = new Vector3[Points];
         private readonly Vector4[] uv = new Vector4[Points];
+
+        private static int Underside(int row, int col) =>
+            col == 0 || col == Columns - 1 ? row * Columns + col : Top + row * (Columns - 2) + col - 1;
 
         public MvpSpray(Transform parent, MvpVisuals art)
         {
@@ -25,15 +29,18 @@ namespace ShampooFairy.Mvp
             root.transform.SetParent(parent, true);
             root.SetActive(false);
             water = art.Stream;
-            sheet = new Mesh { name = "Hose spray" };
+            sheet = new Mesh { name = "Suds jet" };
             sheet.MarkDynamic();
-            var indices = new int[((Rows - 1) * (Columns - 1) + Plumes + Drops) * 6];
+            var indices = new int[(2 * (Rows - 1) * (Columns - 1) + Plumes + Drops + Suds) * 6];
             int index = 0;
             for (int row = 0; row < Rows; row++)
             for (int col = 0; col < Columns; col++)
             {
                 int a = row * Columns + col;
-                uv[a] = new Vector2(row / (Rows - 1f), 2f * col / (Columns - 1) - 1);
+                float side = 2f * col / (Columns - 1) - 1;
+                float height = Mathf.Sqrt(1 - side * side);
+                uv[a] = new Vector4(row / (Rows - 1f), side, 0, height);
+                uv[Underside(row, col)] = new Vector4(uv[a].x, side, 0, -height);
                 if (row == Rows - 1 || col == Columns - 1) continue;
                 indices[index++] = a;
                 indices[index++] = a + Columns;
@@ -41,6 +48,10 @@ namespace ShampooFairy.Mvp
                 indices[index++] = a + 1;
                 indices[index++] = a + Columns;
                 indices[index++] = a + Columns + 1;
+                int b = Underside(row, col), c = Underside(row, col + 1);
+                int d = Underside(row + 1, col), e = Underside(row + 1, col + 1);
+                indices[index++] = b; indices[index++] = c; indices[index++] = d;
+                indices[index++] = c; indices[index++] = e; indices[index++] = d;
             }
             for (int a = Body; a < Points; a += 4)
             {
@@ -75,10 +86,11 @@ namespace ShampooFairy.Mvp
             if (!root.activeSelf) root.SetActive(true);
 
             float neck = Mathf.Min(.18f, reach * .33f);
-            var start = local ? eye.position + (forward + .12f * right - .94f * up) * neck
+            // Keep the near end of the wider barrel just below the first-person view.
+            var start = local ? eye.position + (forward + .12f * right - 1.46f * up) * neck
                               : eye.position + forward * .10f - Vector3.up * .08f;
             Origin = start;
-            float nozzle = neck * .27f * Mathf.Lerp(.78f, 1f, strength);
+            float nozzle = neck * .60f * Mathf.Lerp(.76f, 1f, strength);
             // Keep the flow phase continuous when the aim crosses a nearby object.
             float flow = clock * 2.05f;
             water.SetFloat("_Flow", flow);
@@ -91,30 +103,50 @@ namespace ShampooFairy.Mvp
                 float distance = Vector3.Distance(eye.position, hit);
                 float side = 2f * col / (Columns - 1) - 1;
                 var center = eye.position + forward * distance;
-                float lift = Mathf.Min(.078f, .022f * distance);
+                float lift = Mathf.Min(.072f, .019f * distance);
                 float flutter = Mathf.Min(1f, distance / 2.8f);
                 for (int row = 0; row < Rows; row++)
                 {
                     float u = row / (Rows - 1f);
                     float t = Mathf.Min(1f, u * u * reach / Mathf.Max(.001f, distance));
-                    float pulse = (t - flow) * 21f;
-                    // One thick apron of water, opening almost immediately into a cascade.
-                    float flare = Mathf.SmoothStep(.62f, 1, t * 4f);
+                    float pulse = t * 18f - flow * 9f;
+                    // Round near the pump, broad at the outer fan, flush at each contact.
+                    float flare = Mathf.SmoothStep(.055f, .89f, t * 4.1f) + .11f * t * t;
                     var surface = Vector3.Lerp(start, center, t) + (hit - center) * (t * flare);
-                    float ripple = .062f * Mathf.Sin(pulse * .72f + side * 7) + .038f * Mathf.Sin(pulse * 1.8f + side * 12);
-                    surface += right * (nozzle * side * (1 - t) + t * (1 - t) * side * ripple * distance);
+                    float radius = nozzle * (1 - t) * (1 + .095f * Mathf.Sin(pulse + side * 2));
+                    float ripple = .032f * Mathf.Sin(pulse * .72f + side * 7) + .017f * Mathf.Sin(pulse * 1.8f + side * 12);
+                    surface += right * side * (radius + t * (1 - t) * ripple * distance);
                     float swell = 4f * t * (1 - t);
-                    float folds = .027f * Mathf.Sin(side * 15 + pulse * .23f)
-                        + .009f * Mathf.Cos(side * 30 - pulse * .44f);
+                    float folds = .016f * Mathf.Sin(side * 15 + pulse * .23f)
+                        + .007f * Mathf.Cos(side * 30 - pulse * .44f);
                     surface += swell * (Vector3.up * lift + flutter *
                         (right * (.018f * Mathf.Sin(pulse + side * 3)) +
                          up * (folds + .018f * Mathf.Sin(pulse * .75f + side * 5) - .048f * side * side)));
-                    vertices[row * Columns + col] = surface;
+                    int vertex = row * Columns + col;
+                    var thickness = up * (radius * (1 + .65f * swell) * uv[vertex].w);
+                    vertices[vertex] = surface + thickness;
+                    vertices[Underside(row, col)] = surface - thickness;
                 }
             }
 
             var vx = view.right;
             var vy = view.up;
+            // Painted crests break along the same contact line as the cleaning rays.
+            for (int i = 0; i < Suds; i++)
+            {
+                float seed = Random01(7021 + i);
+                float age = Mathf.Repeat(clock * (1.7f + .5f * seed) + Random01(8800 + i), 1);
+                int col = Mathf.RoundToInt((i + .5f) / Suds * (Columns - 1));
+                var hit = Contacts[col];
+                float dist = Vector3.Distance(eye.position, hit);
+                float size = Mathf.Min(.23f, dist * .095f) * (.64f + seed * .6f) * strength;
+                if (dist >= range - .001f && hit.y > .075f) size = 0;
+                size *= .55f + .68f * Mathf.Sin(Mathf.PI * age);
+                var pos = Vector3.MoveTowards(hit, view.position, size * 1.45f) + Vector3.up * (.21f * size);
+                float turn = (seed - .5f) * .8f;
+                Quad(Plumes + Drops + i, pos, (vx + vy * turn) * size,
+                    (vy - vx * turn) * size * (.43f + seed * .30f), 4, seed);
+            }
             // Spray shed from the edges and a ballistic cloud at the actual impact.
             // Use stable phases so the droplets travel continuously as the player turns.
             for (int i = 0; i < Plumes + Drops; i++)
@@ -136,7 +168,10 @@ namespace ShampooFairy.Mvp
                     center += drift * (right * (side * phase * .25f) + up * (.11f * Mathf.Sin(spin) - .034f * age));
                     var axis = Vector3.ProjectOnPlane(d, view.forward).normalized;
                     float r = Mathf.Min(.009f, reach * .004f) * (.18f + phase * phase) * envelope;
-                    Quad(i, center, Vector3.Cross(axis, view.forward) * r, axis * r * (1.8f + 4 * seed), 1, .84f);
+                    if (i % 10 == 0)
+                        Quad(i, center, vx * (r * 3.8f), vy * (r * 3.8f), 5, .96f);
+                    else
+                        Quad(i, center, Vector3.Cross(axis, view.forward) * r, axis * r * (1.8f + 4 * seed), 1, .84f);
                     continue;
                 }
 
@@ -161,7 +196,10 @@ namespace ShampooFairy.Mvp
                 var pos = hit + radius * (radial * age * 1.3f + normal * (4 * age * (1 - age) * height));
                 var velocity = Vector3.ProjectOnPlane(radial + normal * (4 * (1 - 2 * age) * height), view.forward).normalized;
                 float size = radius * (.009f + .028f * phase * phase) * envelope;
-                Quad(i, pos, Vector3.Cross(velocity, view.forward) * size, velocity * (size * (1 + 2 * seed)), 1, .96f);
+                if (i % 7 == 0)
+                    Quad(i, pos, vx * size * 3, vy * size * 3, 5, .96f);
+                else
+                    Quad(i, pos, Vector3.Cross(velocity, view.forward) * size, velocity * (size * (1 + 2 * seed)), 1, .96f);
             }
             sheet.vertices = vertices;
             sheet.SetUVs(0, uv);

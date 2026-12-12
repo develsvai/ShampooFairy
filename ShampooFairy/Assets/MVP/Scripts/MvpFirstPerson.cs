@@ -198,12 +198,12 @@ namespace ShampooFairy.Mvp
             bool pointer = mouse != null && (!flat || !MvpHud.BlocksWorldInput(mouse.position.ReadValue(), Selected.IsVirus));
             bool jump = k != null && k.spaceKey.wasPressedThisFrame;
             bool left = pointer && mouse.leftButton.wasPressedThisFrame;
-            bool bomb = Selected.IsVirus && ((pointer && mouse.rightButton.wasPressedThisFrame) ||
-                (k != null && k.rKey.wasPressedThisFrame));
+            bool right = pointer && mouse.rightButton.wasPressedThisFrame && (flat || Captured || Application.isBatchMode);
+            bool enter = k != null && (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame);
+            bool bomb = Selected.IsVirus && (right || (k != null && k.rKey.wasPressedThisFrame));
             bool sprayHeld = (pointer && mouse.rightButton.isPressed) ||
                 (k != null && (k.enterKey.isPressed || k.numpadEnterKey.isPressed));
-            bool sprayPressed = (pointer && mouse.rightButton.wasPressedThisFrame) ||
-                (k != null && (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame));
+            bool sprayPressed = (pointer && mouse.rightButton.wasPressedThisFrame) || enter;
             if (jump || left || bomb || sprayHeld || sprayPressed || input != Vector3.zero || (k != null &&
                 (k.qKey.isPressed || k.eKey.isPressed || k.fKey.isPressed))) wantsCursorLock = true;
             if (!flat) ReadMouseLook(mouse, dt);
@@ -212,10 +212,11 @@ namespace ShampooFairy.Mvp
             if (flat) cmd.Keys |= ActionKey.ScreenAxes;
             if (jump) cmd.Keys |= ActionKey.Jump;
             if (left && (flat || Captured || Application.isBatchMode)) cmd.Keys |= ActionKey.Attack;
-            if (bomb && (flat || Captured || Application.isBatchMode || (k != null && k.rKey.wasPressedThisFrame)))
-                cmd.Keys |= ActionKey.Bomb;
+            // Virus: R requests a real bomb, Enter a visual throw. Right click offers both
+            // so the host can choose exactly one using its authoritative inventory.
+            if (bomb) cmd.Keys |= ActionKey.Bomb;
             if (!Selected.IsVirus && sprayHeld) cmd.Keys |= ActionKey.Hold;
-            if (!Selected.IsVirus && sprayPressed) cmd.Keys |= ActionKey.Press;
+            if (Selected.IsVirus ? (right || enter) : sprayPressed) cmd.Keys |= ActionKey.Press;
             if (k != null && k.qKey.wasPressedThisFrame) cmd.Keys |= ActionKey.Skill;
             if (k != null && k.eKey.wasPressedThisFrame) cmd.Keys |= ActionKey.Open;
             if (k != null && k.fKey.wasPressedThisFrame) cmd.Keys |= ActionKey.Create;
@@ -255,7 +256,11 @@ namespace ShampooFairy.Mvp
             }
             Pump(actor, cmd.Has(ActionKey.Hold), cmd.Has(ActionKey.Press), ray, dt, predict);
             if (predict || actor.Channeling) return;
-            if (actor.IsVirus && cmd.Has(ActionKey.Bomb)) ThrowBomb(actor, ray);
+            if (actor.IsVirus)
+            {
+                if (cmd.Has(ActionKey.Bomb) && (actor.Bombs > 0 || !cmd.Has(ActionKey.Press))) ThrowBomb(actor, ray);
+                else if (cmd.Has(ActionKey.Press) && !cmd.Has(ActionKey.Attack)) VirusGesture(actor, ray, true);
+            }
             if (cmd.Has(ActionKey.Attack))
             {
                 if (bug != null) AttackBug(actor, bug);
@@ -265,7 +270,7 @@ namespace ShampooFairy.Mvp
                     // A missed shot near a portal must not start a ten-second channel
                     // unless the entrance itself is under the reticle. E remains explicit.
                     var portal = ActionPortal(actor);
-                    if (portal != null)
+                    if (!actor.Airborne && portal != null && InPortalReach(actor, portal))
                     {
                         var delta = portal.Position + Vector3.up * .37f - ray.origin;
                         float along = Vector3.Dot(delta, ray.direction);
@@ -273,6 +278,7 @@ namespace ShampooFairy.Mvp
                             Flat(delta).sqrMagnitude <= Settings.portalReach * Settings.portalReach)
                             BeginChannel(actor, portal);
                     }
+                    if (!actor.Channeling) VirusGesture(actor, ray, false);
                 }
                 else if (actor.Role == 3) BeginChannel(actor, ActionPortal(actor));
                 else Tell(actor, "감염체에 조준점을 맞추고 클릭하세요");
@@ -281,6 +287,24 @@ namespace ShampooFairy.Mvp
             if (cmd.Has(ActionKey.Open)) BeginChannel(actor, ActionPortal(actor));
             if (cmd.Has(ActionKey.Create) && actor.IsVirus) TryCreatePortal(actor);
             actor.transform.rotation = facing;
+        }
+
+        private void VirusGesture(MvpActor actor, Ray ray, bool thrown)
+        {
+            if (actor.VirusAction.Busy) return;
+            // Stop short of the first wall or floor in the host's view. No grid changes.
+            TraceSpray(ray, out var end);
+            var offset = Flat(end - ray.origin);
+            var forward = offset.normalized;
+            var start = Flat(ray.origin);
+            float distance = Mathf.Min(thrown ? Settings.cleanRange : 1.25f, Mathf.Max(0, offset.magnitude - .12f));
+            if (Physics.SphereCast(start + Vector3.up * .42f, .12f, forward, out var hit, distance,
+                MvpGrid.ObstacleMask, QueryTriggerInteraction.Ignore)) distance = hit.distance;
+            var landing = start + forward * distance + Vector3.up * .08f;
+            var origin = actor.transform.TransformPoint(.15f, .41f, .36f);
+            actor.VirusAction.Play(thrown, origin, landing);
+            if (Multiplayer && Lan.IsHost && Lan.Humans > 1)
+                Lan.Gesture(Actors.IndexOf(actor), thrown, origin, landing);
         }
 
         private static Ray SightRay(MvpActor actor) => new Ray(
@@ -403,6 +427,7 @@ namespace ShampooFairy.Mvp
                 {
                     other.Visual.localScale = Vector3.one * CreatureScale;
                     other.Visual.localPosition = FirstPerson ? Vector3.up * .125f : Vector3.zero;
+                    other.VirusAction.Draw(ViewCamera, other == Viewer, FirstPerson && !RoundOver, Elapsed);
                 }
                 else
                 {
@@ -427,7 +452,7 @@ namespace ShampooFairy.Mvp
                 portal.Entrance.gameObject.SetActive(!portal.Sealed && !inside);
                 portal.Entrance.rotation = FaceViewer(portal.Position);
             }
-            if (FoamOnScreen && !FlatView)
+            if (FoamOnScreen)
             {
                 if (!foam) foam = MvpFoam.Create(transform);
                 foam.Cover(ViewCamera, Selected.BlindRemaining, Settings.statusDuration);
