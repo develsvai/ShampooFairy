@@ -8,3 +8,7 @@ Unity URP에서 `Assets/FairyModels/Prefabs`의 원하는 프리팹을 씬으로
 - 나머지 다섯 모델은 일반 BoxCollider를 사용한다. 이미 충돌체가 있는 오브젝트 아래에 넣을 때는 중복 여부를 확인한다.
 
 [미리보기](../output/FairyModels.png) · [텍스처를 내장한 GLB 7개](../output/FairyModels-GLB.zip)
+
+[페어리 수정본과 팬텀·퍼지 크기 비교](../output/FairyComparison.png)
+
+페어리는 원본 다섯 번째 줄의 꽃 장식과 길게 이어지는 꼬리를 참고했다. 팬텀과 퍼지는 같은 배율로 표시했다. 기본 스케일에서 퍼지는 높이 0.668, 폭 0.663 유닛이고 팬텀은 높이 1.089, 폭 1.044 유닛이다.

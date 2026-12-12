@@ -39,5 +39,5 @@ BoxCollider:
   m_Enabled: 1
   serializedVersion: 3
   m_IsTrigger: 0
-  m_Size: {x: 1.379473, y: 1.067710, z: 0.696020}
-  m_Center: {x: 0.000000, y: 0.533855, z: -0.023990}
+  m_Size: {x: 1.223941, y: 1.017485, z: 0.498000}
+  m_Center: {x: 0.000000, y: 0.508742, z: -0.026000}
