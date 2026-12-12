@@ -13,6 +13,7 @@ namespace ShampooFairy.Mvp
         internal bool Human;
         internal bool PortalRespawn;
         internal readonly PumpState Pump = new PumpState();
+        internal MvpVirusAction VirusAction;
         internal MvpMatch.Bug LastTarget;
         internal float TargetTime;
         internal float VerticalSpeed => vertical;

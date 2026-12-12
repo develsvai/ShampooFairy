@@ -370,7 +370,7 @@ namespace ShampooFairy.Mvp
         private void DrawLanControls(MvpActor actor, float x, float y)
         {
             var instructions = match.Overview ? "전술 지도에서도 경기는 계속됩니다." :
-                actor.IsVirus ? "마우스 시점    ·    포탈 개방 중에는 이동할 수 없어요." :
+                actor.IsVirus ? "좌클릭  진흙 배트    ·    우클릭  슬라임 폭탄" :
                 actor.Role == 3 ? "Q 직격 제압    ·    E / 좌클릭 포탈 봉쇄" :
                 $"Q {Skills[actor.Role]}    ·    E 포탈 {match.Settings.portalPauseSeconds:0}초 정지";
             Label(x, y, 362, 26, instructions, 15, Soft);

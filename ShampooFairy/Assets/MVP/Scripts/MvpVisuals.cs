@@ -21,6 +21,7 @@ namespace ShampooFairy.Mvp
         private readonly Texture2D palette;
         private readonly Material porcelain;
         public readonly Material Stream;
+        internal readonly VirusArtwork VirusProps = new VirusArtwork();
         private readonly Material[] suds;
         private readonly List<(Transform model, Transform left, Transform right, MeshFilter echo, float phase)> characters = new();
         private readonly Mesh[] echoFrames = new Mesh[8];
@@ -341,6 +342,7 @@ namespace ShampooFairy.Mvp
 
         public void Dispose()
         {
+            VirusProps.Dispose();
             foreach (var mat in materials.Values) if (mat) Object.Destroy(mat);
             foreach (var mesh in meshes.Values) if (mesh) Object.Destroy(mesh);
             Object.Destroy(porcelain);

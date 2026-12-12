@@ -202,6 +202,7 @@ namespace ShampooFairy.Mvp
                 spawn = open.OrderBy(p => (position - p).sqrMagnitude).First();
             }
             actor.Initialize(virus, role, spawn, Art);
+            if (virus) actor.VirusAction = new MvpVirusAction(actor, roundRoot, Art);
             Actors.Add(actor);
         }
 
@@ -355,6 +356,22 @@ namespace ShampooFairy.Mvp
             beamTime -= dt;
             beam.enabled = beamTime > 0;
             shampooBurst.Tick(dt);
+            foreach (var actor in Actors)
+            {
+                var action = actor.VirusAction;
+                if (action == null || !action.Tick(dt)) continue;
+                float volume = Nearby(action.Target, 12, out float pan);
+                if (action.Thrown)
+                {
+                    Sound.Play(Cue.Pop, volume * .72f, .89f, pan);
+                    Sound.Play(Cue.Shampoo, volume * .44f, 1.25f, pan);
+                }
+                else
+                {
+                    Sound.Play(Cue.Soap, volume * .47f, .82f, pan);
+                    Sound.Play(Cue.Infect, volume * .76f, .78f, pan);
+                }
+            }
             for (var i = effects.Count - 1; i >= 0; i--)
             {
                 if (Elapsed >= effects[i].end)
@@ -458,14 +475,17 @@ namespace ShampooFairy.Mvp
             return closest;
         }
 
+        private bool InPortalReach(MvpActor actor, Portal portal) =>
+            Vector3.Distance(Flat(actor.transform.position), portal.Position) <= Settings.portalReach &&
+            Grid.LineClear(actor.transform.position, portal.Position);
+
         public bool BeginChannel(MvpActor actor, Portal portal)
         {
             if (actor == null || !actor.Alive || actor.Channeling) return false;
             if (actor.Airborne) return Decline(actor, "착지한 뒤 포탈을 사용할 수 있습니다");
             if (portal == null || portal.Sealed || portal.ReservedBy != null)
                 return Decline(actor, "지금 사용할 수 있는 포탈이 없습니다");
-            if (Vector3.Distance(Flat(actor.transform.position), portal.Position) > Settings.portalReach
-                || !Grid.LineClear(actor.transform.position, portal.Position))
+            if (!InPortalReach(actor, portal))
                 return Decline(actor, $"포탈 {Settings.portalReach:0.#}m 안으로 접근하세요");
             if (actor.IsVirus && portal.Active) return Decline(actor, "이미 열린 포탈입니다");
             if (!actor.IsVirus && actor.Energy < Settings.skillCost) return Decline(actor, "용량 부족 · 보급품을 찾으세요");

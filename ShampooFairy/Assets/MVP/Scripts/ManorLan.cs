@@ -15,7 +15,7 @@ namespace ShampooFairy.Mvp
             Join, Rejected, Lobby, Prefer, Start, Input, State, Bot, Notice, Effect, Heartbeat, Hit
         }
 
-        private const uint Protocol = 0x324E4653; // SFN2, little-endian
+        private const uint Protocol = 0x334E4653; // SFN3 adds the two virus effect messages.
         private readonly MvpMatch match;
         private ManorWire wire;
         private readonly Dictionary<int, double> heard = new();

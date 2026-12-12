@@ -71,6 +71,7 @@ namespace ShampooFairy.Mvp.Editor
                 CheckSlime();
                 CheckPump();
                 CheckSound();
+                CheckVirusActions();
                 CheckPortals();
                 CheckModels();
                 CheckRound();
@@ -308,6 +309,63 @@ namespace ShampooFairy.Mvp.Editor
             Sim(4);
             Capture(m.ViewCamera,"Manor-wave");
             Require(m.Selected.SkillRemaining>0 && m.Selected.Energy==80, "Q casts one shampoo wave");
+        }
+
+        static void CheckVirusActions()
+        {
+            var m = match;
+            m.BeginRound(4,1,1,5,4);
+            m.BotsEnabled = false;
+            m.Bugs.Clear(); // Isolate the effects from the only actors allowed to stain the grid.
+            var virus = m.Selected;
+            var start = Point(32.5f, 11.5f);
+            virus.Teleport(start);
+            virus.Face(start + Vector3.right);
+            m.Select(virus);
+            Input();
+            var sprites = m.GetComponentsInChildren<SpriteRenderer>();
+            var bat = sprites.Single(s => s.name == "Virus bat");
+            var ball = sprites.Single(s => s.name == "Flying slime");
+            var splash = sprites.Single(s => s.name == "Virus splash");
+            void Shot(string phase)
+            {
+                m.UpdateCamera();
+                Capture(m.ViewCamera, "Virus-" + phase);
+            }
+            m.ViewCamera.aspect = 1.6f;
+            Shot("ready");
+            Require(bat.enabled && !ball.enabled && !splash.enabled, "virus holds the short bat at rest");
+            Input(buttons:1);
+            Sim(3);
+            Shot("swing");
+            Require(!splash.enabled && !virus.Channeling, "the swing precedes the mud impact");
+            Input();
+            Sim(3);
+            Shot("mud");
+            Require(splash.enabled && splash.sprite.name == "Mud", "bat throws a crown of mud");
+            Sim(10);
+            Input(buttons:2);
+            Sim(9);
+            Shot("flight");
+            Require(ball.enabled && !splash.enabled && ball.transform.position.y > .6f,
+                "slime ball arcs above the floor");
+            Sim(11);
+            Shot("pop");
+            Require(!ball.enabled && splash.enabled && splash.sprite.name == "Pop",
+                "landing switches from the ball to the comic burst");
+            Sim(13);
+            Input(buttons:2);
+            m.UpdateCamera();
+            m.ViewCamera.ResetAspect();
+            Require(!splash.enabled && !ball.enabled && !virus.VirusAction.Busy && !m.Spraying &&
+                m.Grid.InfectionScore == 0 && virus.Energy == 100 && m.PortalCharges == 5,
+                "holding the button cannot repeat a throw, spend energy or infect the floor");
+            Input();
+            var dormant = m.AddPortal(start, false);
+            virus.Teleport(dormant.Position);
+            Input(buttons:1);
+            Require(virus.Channeling && !virus.VirusAction.Busy, "a nearby dormant portal takes priority over a swing");
+            Input();
         }
 
         static void CheckPortals()

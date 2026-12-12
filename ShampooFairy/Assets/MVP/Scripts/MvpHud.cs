@@ -234,7 +234,7 @@ namespace ShampooFairy.Mvp
                 "1 샴푸     2 린스     3 비누     4 락스            지도에서도 경기는 계속됩니다" :
                 !actor.IsVirus && actor.Role == 3 ? "Q 직격 제압     E / 좌클릭 포탈 봉쇄     Tab 팀 전환     1~4 요정 전환" :
                 !actor.IsVirus ? $"Q {Skills[actor.Role]}     E 포탈 {match.Settings.portalPauseSeconds:0}초 정지     Tab 팀 전환     1~4 요정 전환" :
-                "마우스 시점     Tab 팀 전환     1 샴푸    2 린스    3 비누    4 락스    Q 스킬", 15, Soft);
+                "좌클릭  진흙 배트     우클릭  슬라임 폭탄     Tab 팀 전환     1~4 요정 전환", 15, Soft);
             Right(x + 574, y + 35, 122, 26, match.BotsEnabled ? "B  봇 작동 중" : "B  봇 정지", 15, match.BotsEnabled ? Mint : Gold);
         }
 
@@ -410,7 +410,7 @@ namespace ShampooFairy.Mvp
             if (closest != null && (closest.Position - position).sqrMagnitude <= settings.portalReach * settings.portalReach &&
                 match.Grid.LineClear(position, closest.Position))
             {
-                if (actor.IsVirus) return "E   포탈 개방";
+                if (actor.IsVirus) return "E / 좌클릭   포탈 개방";
                 if (actor.Role == 3) return actor.Energy >= settings.skillCost ? "E   포탈 영구 봉쇄" : "봉쇄 에너지 부족";
                 return actor.Energy >= settings.skillCost ?
                     $"E   {settings.portalPauseSeconds:0}초 정지 · 에너지 {settings.skillCost:0}" : "정지 에너지 부족";

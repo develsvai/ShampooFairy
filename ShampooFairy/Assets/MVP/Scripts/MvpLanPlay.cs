@@ -14,7 +14,7 @@ namespace ShampooFairy.Mvp
         Jump = 1, Attack = 2, Skill = 4, Open = 8, Create = 16, Press = 32, Hold = 64
     }
 
-    internal enum LanFx : byte { Shampoo, Beam, Pulse }
+    internal enum LanFx : byte { Shampoo, Beam, Pulse, MudSwing, SlimeBomb }
 
     // No positions, targets, damage or elapsed time are trusted to the client.
     internal struct ManorInput
@@ -218,6 +218,11 @@ namespace ShampooFairy.Mvp
                     break;
                 case LanFx.Beam: Beam(a, value); break;
                 case LanFx.Pulse: Pulse(value, color); break;
+                case LanFx.MudSwing:
+                case LanFx.SlimeBomb:
+                    if (!a.IsVirus) throw new InvalidDataException();
+                    a.VirusAction.Play(fx == LanFx.SlimeBomb, value);
+                    break;
                 default: throw new InvalidDataException();
             }
         }

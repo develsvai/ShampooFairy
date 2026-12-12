@@ -223,13 +223,36 @@ namespace ShampooFairy.Mvp
             if (cmd.Has(ActionKey.Attack))
             {
                 if (bug != null) AttackBug(actor, bug);
-                else if (actor.IsVirus || actor.Role == 3) BeginChannel(actor, ActionPortal(actor));
+                else if (actor.IsVirus)
+                {
+                    var portal = ActionPortal(actor);
+                    if (!actor.Airborne && portal != null && InPortalReach(actor, portal)) BeginChannel(actor, portal);
+                    else VirusGesture(actor, ray, false);
+                }
+                else if (actor.Role == 3) BeginChannel(actor, ActionPortal(actor));
                 else Tell(actor, "감염체에 조준점을 맞추고 클릭하세요");
             }
+            else if (actor.IsVirus && cmd.Has(ActionKey.Press)) VirusGesture(actor, ray, true);
             if (cmd.Has(ActionKey.Skill)) UseSkill(actor, ray.GetPoint(Settings.skillRange));
             if (cmd.Has(ActionKey.Open)) BeginChannel(actor, ActionPortal(actor));
             if (cmd.Has(ActionKey.Create) && actor.IsVirus) TryCreatePortal(actor);
             actor.transform.rotation = facing;
+        }
+
+        private void VirusGesture(MvpActor actor, Ray ray, bool thrown)
+        {
+            if (actor.VirusAction.Busy) return;
+            // Stop short of the first wall or floor in the host's view. No grid changes.
+            TraceSpray(ray, out var end);
+            var offset = Flat(end - ray.origin);
+            var forward = offset.normalized;
+            var start = Flat(ray.origin);
+            float distance = Mathf.Min(thrown ? Settings.cleanRange : 1.25f, Mathf.Max(0, offset.magnitude - .12f));
+            if (Physics.SphereCast(start + Vector3.up * .42f, .12f, forward, out var hit, distance,
+                MvpGrid.ObstacleMask, QueryTriggerInteraction.Ignore)) distance = hit.distance;
+            var landing = start + forward * distance + Vector3.up * .08f;
+            actor.VirusAction.Play(thrown, landing);
+            SendEffect(thrown ? LanFx.SlimeBomb : LanFx.MudSwing, actor, landing);
         }
 
         private static Ray SightRay(MvpActor actor) => new Ray(
@@ -311,6 +334,7 @@ namespace ShampooFairy.Mvp
                 {
                     other.Visual.localScale = Vector3.one * CreatureScale;
                     other.Visual.localPosition = FirstPerson ? Vector3.up * .125f : Vector3.zero;
+                    other.VirusAction.Draw(ViewCamera, other == Selected, FirstPerson && !RoundOver, Elapsed);
                 }
                 else
                 {

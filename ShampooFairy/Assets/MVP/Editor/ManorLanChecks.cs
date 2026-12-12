@@ -106,6 +106,16 @@ namespace ShampooFairy.Mvp.Editor
                 for (int i=0; i<18; i++) Frame();
                 var free = match.PortalPoints.First(p => match.Portals.All(q => Vector3.Distance(q.Position,p)>6));
                 virus.Teleport(free);
+                Frame(new ManorInput { Keys = ActionKey.Attack });
+                Require(virus.VirusAction.Busy && peer.Selected.VirusAction.Busy &&
+                    !peer.Selected.VirusAction.Thrown && peer.Selected.VirusAction.Target == virus.VirusAction.Target,
+                    "guest bat and host agree on the mud splash point");
+                for (int i = 0; i < 16; i++) Frame();
+                Frame(new ManorInput { Keys = ActionKey.Press, Yaw = 45 });
+                Require(virus.VirusAction.Thrown && peer.Selected.VirusAction.Thrown &&
+                    peer.Selected.VirusAction.Target == virus.VirusAction.Target,
+                    "guest and host play the same slime throw");
+                for (int i = 0; i < 31; i++) Frame();
                 Frame(new ManorInput { Keys = ActionKey.Create });
                 Frame();
                 Require(virus.Channeling && peer.Selected.Channeling && peer.PortalCharges == 3 && peer.Portals.Count == 3,
