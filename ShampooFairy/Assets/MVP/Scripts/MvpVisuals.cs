@@ -46,6 +46,7 @@ namespace ShampooFairy.Mvp
             Stream = new Material(Resources.Load<Shader>("ManorSpray"));
             Stream.SetTexture("_Cascade", Resources.Load<Texture2D>("Vinish/Waterfall"));
             Stream.SetTexture("_Splash", Resources.Load<Texture2D>("Vinish/Splash"));
+            Stream.SetTexture("_Suds", Resources.Load<Texture2D>("LensSuds"));
             suds = System.Array.ConvertAll(new[] { Mint, Color.white, new Color(.55f, .94f, 1f),
                 new Color(.82f, 1f, .9f) }, tint =>
             {

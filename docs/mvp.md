@@ -57,7 +57,7 @@ v21은 v17~v20과 같은 LAN 통신 규칙을 사용한다. 새 점액 효과를
 ## 점프와 정화
 
 - **Space**를 누르면 요정과 바이러스 모두 약 0.95m 높이로 점프한다. 공중에서도 이동할 수 있고 1인칭 시점이 캐릭터를 따라간다. 다시 점프하려면 착지 후 키를 새로 누른다. 포탈을 열거나 봉쇄하는 동안은 점프할 수 없다. [점프할 때의 시야](images/manor-jump.png)
-- **마우스 오른쪽 버튼**이나 **Enter**를 누르고 있으면 굵은 물줄기 하나가 폭포처럼 넓게 퍼진다. 전체 분사각은 72도다. [폭포와 물보라 에셋](third-party-assets.md#정화-물줄기)을 물줄기와 충돌 위치에 적용했다. 보라색 점액을 따라 시점을 움직이면 물이 닿은 바닥이 연속으로 정화된다. [분사 화면](images/manor-pump.png) · [가까운 바닥](images/manor-pump-near.png) · [먼 바닥](images/manor-pump-far.png)
+- **마우스 오른쪽 버튼**이나 **Enter**를 누르고 있으면 굵고 둥근 물기둥이 나가며 부채꼴로 퍼진다. 전체 분사각은 72도다. 물줄기를 따라 비눗방울이 튀고 바닥에 닿은 곳에는 흰 거품과 [물보라](third-party-assets.md#정화-물줄기)가 일어난다. 보라색 점액을 따라 시점을 움직이면 물이 닿은 바닥이 연속으로 정화된다. [분사 화면](images/manor-pump.png) · [가까운 바닥](images/manor-pump-near.png) · [먼 바닥](images/manor-pump-far.png)
 - 조준점 아래 막대는 한 펌프의 잔량이다. **한 번 누르면 최대 0.85초** 분사되고, 일찍 놓으면 즉시 멈춘다. 숫자패드 Enter도 사용할 수 있다. 여러 키와 버튼을 함께 눌러도 한 펌프만 나간다. 다음 분사는 정화에 쓰는 키와 버튼을 모두 놓았다가 다시 누르면 시작한다.
 - 분사 시간에 따라 에너지를 초당 5씩 쓴다. 한 펌프를 끝까지 쓰면 4.25가 든다. 공중이나 벽을 향해 쏴도 에너지는 소모되며 벽 뒤의 바닥은 정화되지 않는다. 에너지가 바닥나면 민트색 보급품을 찾아 충전한다.
 - **샴푸 Q**는 전방에 거품을 부채꼴로 퍼뜨린다. 맞은 바이러스는 4초 동안 시야가 가려지고 이동 속도가 25% 줄어든다. 화면 일곱 곳에 시간차를 두고 붙은 [거품 그림](../ShampooFairy/Assets/MVP/Resources/LensSuds.png)이 약 0.6초 만에 하나로 이어진다. 중앙은 가려지고 가장자리 틈으로는 배경이 조금 보인다. 마지막 0.68초 동안 거품이 걷힌다. 그동안 미니맵과 조준점은 숨겨지고, 경기 시간과 오염도, 거품이 걷힐 때까지 남은 시간은 보인다. [거품 발사](images/manor-wave.png) · [피격 직후](images/manor-foam-start.png) · [번지는 중](images/manor-foam-spread.png) · [중앙이 덮인 모습](images/manor-foam.png) · [시야 회복 중](images/manor-clearing.png)
@@ -197,7 +197,7 @@ Unity Input System의 가상 마우스와 키보드로 실제 입력 코드를 �
 - [이동 테스트](../ShampooFairy/Assets/MVP/Editor/ManorMovementChecks.cs)에서 시점 여섯 방향, 키 조합과 반전, 시점 회전 중 전진, 메뉴와 지도 복귀, 앱 전환 단축키를 검사한다. [LAN 검사](../ShampooFairy/Assets/MVP/Editor/ManorLanChecks.cs)는 공격 직후 정지와 분사 중 회전, 지연된 위치 보정을 포함한다.
 - [플레이 테스트](../ShampooFairy/Assets/MVP/Editor/MvpPlaymode.cs)에서 Space 점프와 착지, 시점 변화, 팀 전환, 이동 충돌을 확인한다. 오염 점수, 보급, 포탈 개방·봉쇄, 샴푸 피격, 제압·복귀, 8 대 2 재시작, 연습 모드와 시간제 봇 경기도 검사한다.
 - [음향 테스트](../ShampooFairy/Assets/MVP/Editor/ManorAudioChecks.cs)에서 배경음 반복, 효과음 로딩과 동작별 재생, 음소거, 재경기 시 중복 재생 여부를 확인한다.
-- [펌프 테스트](../ShampooFairy/Assets/MVP/Editor/MvpPumpValidation.cs)에서 실제 카메라에 찍힌 한 줄기의 폭이 진행 방향을 따라 넓어지는지 측정한다. 움직이는 감염체 조준, 분사 범위 안팎의 정화, 한 펌프 제한과 에너지 차감, 재입력, 지도 전환과 벽 차단도 확인한다.
+- [펌프 테스트](../ShampooFairy/Assets/MVP/Editor/MvpPumpValidation.cs)에서 화면 하단의 물줄기 폭이 화면 너비의 30%를 넘고, 앞쪽에서 그 폭의 1.5배 이상으로 넓어지는지 측정한다. 움직이는 감염체 조준, 분사 범위 안팎의 정화, 한 펌프 제한과 에너지 차감, 재입력, 지도 전환과 벽 차단도 확인한다.
 - [모델 테스트](../ShampooFairy/Assets/MVP/Editor/ManorModelChecks.cs)에서 여섯 프리팹 연결과 기존 요정 유지, 원본 메시와 재질 공유, 실제 크기와 방향, 포탈 근접 시야, 전술 지도 전환, 보급품 재생성을 검사한다. 비교 화면은 `Logs/Manor-models.png`에 기록한다.
 
 점프 높이와 분사 폭의 체감, 팀별 승률은 별도 플레이 테스트가 필요하다.

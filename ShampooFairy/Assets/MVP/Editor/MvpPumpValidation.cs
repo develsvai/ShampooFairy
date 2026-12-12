@@ -33,6 +33,7 @@ namespace ShampooFairy.Mvp.Editor
             stream.enabled = false;
             try { Capture(match.ViewCamera, "Manor-pump-background", t => dry = t.GetPixels32()); }
             finally { stream.enabled = true; }
+            int throat = 0, fan = 0, width = 0;
             Capture(match.ViewCamera, "Manor-pump", t =>
             {
                 var wet = t.GetPixels32();
@@ -50,10 +51,12 @@ namespace ShampooFairy.Mvp.Editor
                     }
                     return longest;
                 }
-                int throat = Width(.10f), fan = Width(.38f);
-                Require(throat > t.width * .15f && fan > t.width * .34f && fan > throat * 1.5f,
-                    $"unbroken water widens from {throat}px to {fan}px");
+                width = t.width;
+                throat = Width(.10f);
+                fan = Width(.38f);
             });
+            Require(throat > width * .30f && fan > width * .34f && fan > throat * 1.5f,
+                $"unbroken water widens from {throat}px to {fan}px");
         }
 
         static void CheckPump()
