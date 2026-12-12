@@ -11,7 +11,7 @@ namespace ShampooFairy.Mvp
     [Flags]
     internal enum ActionKey : byte
     {
-        Jump = 1, Attack = 2, Skill = 4, Open = 8, Create = 16, Press = 32, Hold = 64
+        Jump = 1, Attack = 2, Skill = 4, Open = 8, Create = 16, Press = 32, Hold = 64, Bomb = 128
     }
 
     internal enum LanFx : byte { Shampoo, Beam, Pulse }
@@ -35,7 +35,7 @@ namespace ShampooFairy.Mvp
             var c = new ManorInput { X = r.ReadSByte(), Z = r.ReadSByte(), Yaw = r.ReadSingle(),
                 Pitch = r.ReadSingle(), Keys = (ActionKey)r.ReadByte() };
             if (!(Mathf.Abs(c.X) <= 1 && Mathf.Abs(c.Z) <= 1 && c.Yaw >= 0 && c.Yaw <= 360 &&
-                c.Pitch >= -79 && c.Pitch <= 82 && (byte)c.Keys < 128)) throw new InvalidDataException();
+                c.Pitch >= -79 && c.Pitch <= 82)) throw new InvalidDataException();
             return c;
         }
     }
@@ -156,7 +156,7 @@ namespace ShampooFairy.Mvp
             WriteSnapshot(w);
             foreach (var a in Actors)
             {
-                w.Write(a.Pump.Spraying && a.Alive && !RoundOver);
+                w.Write(a.Pump.Spraying && a.Alive && !a.CleanseBlocked && !RoundOver);
                 w.Write(a.LookPitch);
                 w.Write(a.Pump.Fraction);
             }
@@ -175,14 +175,15 @@ namespace ShampooFairy.Mvp
                 bool on = r.ReadBoolean();
                 float look = r.ReadSingle(), fraction = r.ReadSingle();
                 if (!(look >= -79 && look <= 82 && fraction >= 0 && fraction <= 1)) throw new InvalidDataException();
+                if (a != Selected) a.LookPitch = look;
+                if (a.CleanseBlocked || !a.Alive) { StopPump(a); continue; }
                 if (a == Selected)
                 {
-                    if (!a.Alive || RoundOver) StopPump();
+                    if (RoundOver) StopPump();
                     continue;
                 }
                 a.Pump.Spraying = on;
                 if (!on) { a.Pump.RemoteWater?.Hide(); continue; }
-                a.LookPitch = look;
                 var ray = SightRay(a);
                 var water = WaterFor(a);
                 for (int j = 0; j < water.Contacts.Length; j++)

@@ -67,11 +67,15 @@ namespace ShampooFairy.Mvp.Editor
                 CheckSpread();
                 CheckControls();
                 CheckMovement();
+                CheckMinimapHeading();
                 CheckJump();
                 CheckSlime();
                 CheckPump();
+                CheckCleanseBlock();
+                CheckBomb();
                 CheckSound();
                 CheckPortals();
+                CheckRespawnProtection();
                 CheckModels();
                 CheckRound();
                 if (SessionState.GetBool(Pending + ".lan", false))
@@ -358,6 +362,53 @@ namespace ShampooFairy.Mvp.Editor
             Require(m.RefillAmount(fairy,m.VirusSpawn)>m.RefillAmount(fairy,m.FairySpawn)
                 && m.Collect(fairy,supply) && fairy.Energy==100,"distance-based recharge");
             Require(m.Collect(fairy,m.Pickups.First(p=>p.Virus && p.Remaining<=0)) && fairy.Energy==100,"enemy item denial");
+        }
+
+        static void CheckRespawnProtection()
+        {
+            var m = match;
+            m.BeginRound(4, 2, 1, 5, 0);
+            m.BotsEnabled = false;
+            var start = Point(32.5f, 11.5f);
+            var goal = start + Vector3.right * 3;
+            var virus = m.Actors[4];
+            var second = m.Actors[5];
+            Require(m.Actors.All(a => !a.Invulnerable && a.InvulnerableRemaining == 0),
+                "new match starts without immunity");
+            for (int i = 0; i < 4; i++) m.Actors[i].Teleport(start);
+            virus.Teleport(goal);
+            m.UseSkill(m.Actors[0], goal);
+            m.UseSkill(m.Actors[2], goal);
+            Require(!virus.Alive && !virus.Invulnerable, "normal suppression has no early immunity");
+            Sim(600);
+            Require(virus.Invulnerable && virus.InvulnerableRemaining == 10 &&
+                virus.transform.position == virus.Spawn && !second.Invulnerable,
+                "only the returning virus receives ten seconds at base");
+            virus.Teleport(goal);
+            for (int i = 0; i < 4; i++)
+            {
+                var fairy = m.Actors[i];
+                m.Select(fairy);
+                Require(m.UseSkill(fairy, goal) && virus.Alive && virus.Hits == 0 &&
+                    virus.BlindRemaining == 0 && virus.SlowRemaining == 0 && m.HitMarkerRemaining == 0,
+                    $"{fairy.DisplayName} cannot harm, blind, slow or suppress a protected virus");
+            }
+            Require(m.Actors[0].BoostRemaining > 0, "rinse still helps teammates during protection");
+            Sim(100);
+            second.Teleport(goal + Vector3.right);
+            m.Select(m.Actors[1]);
+            Require(m.UseSkill(m.Selected, goal) && second.Hits == 1 && second.SlowRemaining > 0 &&
+                virus.Hits == 0 && virus.SlowRemaining == 0 && m.HitMarkerRemaining > 0,
+                "one cast can hit an unprotected second virus independently");
+            Sim(99);
+            m.Select(m.Actors[3]);
+            Require(m.UseSkill(m.Selected, goal) && virus.Invulnerable && virus.Alive,
+                "bleach still blocked on the final protected tick");
+            Sim(1);
+            m.Select(m.Actors[0]);
+            Require(!virus.Invulnerable && m.UseSkill(m.Selected, goal) &&
+                virus.Hits == 1 && virus.BlindRemaining > 0 && m.HitMarkerRemaining > 0,
+                "normal shampoo damage and foam resume after ten seconds");
         }
 
         static void CheckFoam(MvpActor virus, MvpActor fairy)

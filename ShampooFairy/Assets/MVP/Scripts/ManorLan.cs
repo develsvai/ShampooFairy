@@ -12,10 +12,10 @@ namespace ShampooFairy.Mvp
     {
         private enum Packet : byte
         {
-            Join, Rejected, Lobby, Prefer, Start, Input, State, Bot, Notice, Effect, Heartbeat, Hit
+            Join, Rejected, Lobby, Prefer, Start, Input, State, Bot, Notice, Effect, Heartbeat, Hit, Bubble
         }
 
-        private const uint Protocol = 0x324E4653; // SFN2, little-endian
+        private const uint Protocol = 0x354E4653; // SFN5, little-endian
         private readonly MvpMatch match;
         private ManorWire wire;
         private readonly Dictionary<int, double> heard = new();
@@ -343,6 +343,12 @@ namespace ShampooFairy.Mvp
                         cmd.X = cmd.Z = 0;
                         cmd.Keys = 0;
                     }
+                    else if (!match.Actors[i].Alive)
+                    {
+                        seat.Pending.Clear();
+                        seat.Input.Keys = 0;
+                        seat.Input.X = seat.Input.Z = 0;
+                    }
                     else if (seat.Pending.Count > 0)
                     {
                         // Actions keep their original target. Walk using the newest
@@ -361,6 +367,16 @@ namespace ShampooFairy.Mvp
                 wasOver = match.RoundOver;
                 stateInterval = match.RoundOver ? 1f : Mathf.Max(0, stateInterval + .05f);
             }
+        }
+
+        internal void Bubble(int id, Vector3 position, Vector3 velocity, bool burst)
+        {
+            Send(Packet.Bubble, w => {
+                w.Write(id); w.Write(burst);
+                w.Write(position.x); w.Write(position.y); w.Write(position.z);
+                if (burst) return;
+                w.Write(velocity.x); w.Write(velocity.y); w.Write(velocity.z);
+            });
         }
 
         internal void Effect(LanFx fx, int slot, Vector3 v, Color32 color)
@@ -496,6 +512,13 @@ namespace ShampooFairy.Mvp
                     return;
                 case Packet.Notice when Stage == LanStage.Game:
                     match.Message(Clean(reader.ReadString(), 80, ""));
+                    return;
+                case Packet.Bubble when Stage == LanStage.Game:
+                    int bubbleId = reader.ReadInt32();
+                    bool burst = reader.ReadBoolean();
+                    var position = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+                    var velocity = burst ? Vector3.zero : new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+                    match.ReceiveBubble(bubbleId, position, velocity, burst);
                     return;
                 case Packet.Effect when Stage == LanStage.Game:
                     var fx = (LanFx)reader.ReadByte();

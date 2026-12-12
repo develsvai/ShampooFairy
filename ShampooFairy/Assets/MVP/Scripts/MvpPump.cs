@@ -87,7 +87,7 @@ namespace ShampooFairy.Mvp
         private void Pump(MvpActor actor, bool held, bool pressed, Ray ray, float dt, bool predict)
         {
             var state = actor.Pump;
-            if ((!held && !pressed) || actor.IsVirus || actor.Channeling)
+            if ((!held && !pressed) || actor.IsVirus || actor.Channeling || actor.CleanseBlocked)
             {
                 StopPump(actor);
                 return;

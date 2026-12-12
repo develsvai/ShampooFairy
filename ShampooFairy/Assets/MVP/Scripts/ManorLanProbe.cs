@@ -1,6 +1,7 @@
 #if MANOR_LAN_PROBE
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEngine;
@@ -11,7 +12,7 @@ namespace ShampooFairy.Mvp
     // with -manorHost and -manorGuest respectively and distinct absolute -logFile paths.
     internal sealed class ManorLanProbe : MonoBehaviour
     {
-        private static bool host, jumped, cast, paused;
+        private static bool host, jumped, cast, paused, fired, thrown;
         private float deadline;
         private string directory;
         private MvpMatch game;
@@ -28,7 +29,21 @@ namespace ShampooFairy.Mvp
         public static ManorInput Controls(MvpMatch m)
         {
             var input = new ManorInput { Yaw = host ? 270 : 90, Pitch = m.Elapsed < 1.5f ? 4 : 7 };
-            if (host) return input;
+            if (host)
+            {
+                if (m.Elapsed > 6.15f) input.Pitch = 3.65f;
+                if (!thrown && m.Elapsed > 6.65f)
+                {
+                    thrown = true;
+                    input.Keys = ActionKey.Bomb;
+                }
+                if (!fired && m.Elapsed > 5.3f)
+                {
+                    fired = true;
+                    input.Keys = ActionKey.Attack;
+                }
+                return input;
+            }
             if (m.Elapsed < .5f) input.Z = 1;
             if (!jumped && m.Elapsed > .12f) { input.Keys |= ActionKey.Jump; jumped = true; }
             if (!cast && m.Elapsed > .85f) { input.Keys |= ActionKey.Skill; cast = true; }
@@ -78,8 +93,10 @@ namespace ShampooFairy.Mvp
             Debug.Log("PROBE_START seed=" + game.Seed + " id=" + lan.Me);
             bool air = false, skill = false, moved = false, hit = false;
             var initial = game.Actors[0].transform.position;
-            bool placed = false, checkedPause = false;
-            while (game.Elapsed < 4.5f)
+            bool placed = false, checkedPause = false, checkedBlock = false, duel = false;
+            bool armed = false, observed = false;
+            bool returned = false, protection = false;
+            while (game.Elapsed < 8.65f)
             {
                 var guest = game.Actors[0];
                 air |= guest.transform.position.y > .35f;
@@ -113,16 +130,71 @@ namespace ShampooFairy.Mvp
                     checkedPause = true;
                     if (!host) yield return Shot("paused");
                 }
+                if (host && !duel && game.Elapsed > 4.3f)
+                {
+                    // Put both players on the same side of the paused portal so
+                    // the screenshots show the target instead of its doorway.
+                    duel = true;
+                    var lane = MvpManor.Point(32.5f, 11.5f);
+                    guest.Teleport(lane);
+                    game.Selected.Teleport(lane + Vector3.right * 3.6f);
+                }
+                if (!checkedBlock && guest.CleanseBlockedRemaining > 0 && game.Elapsed > 5.46f)
+                {
+                    checkedBlock = host ? game.HitMarkerRemaining > 0 : game.Selected.CleanseBlocked;
+                    yield return Shot(host ? "virus" : "blocked");
+                }
+                if (host && !armed && game.Elapsed > 6.1f)
+                {
+                    armed = true;
+                    game.Selected.Bombs = 1;
+                    var teammate = game.Actors[1];
+                    var lane = MvpManor.Point(32.5f, 11.5f);
+                    teammate.Teleport(lane + Vector3.right * 5.3f);
+                    teammate.Face(lane);
+                    teammate.LookPitch = 5;
+                }
+                if (!observed && !guest.Alive && game.Elapsed > 7.04f)
+                {
+                    observed = host ? game.HitMarkerSuppressed && game.Selected.Bombs == 0 :
+                        game.Spectating && game.SpectatorTarget == game.Actors[1];
+                    if (observed) yield return Shot(host ? "bomb" : "spectator");
+                }
+                // Exercise both HUDs without adding a full respawn wait to the capture.
+                var virus = game.Actors.Last();
+                if (host && !returned && game.Elapsed > 7.65f)
+                {
+                    returned = true;
+                    var point = virus.transform.position;
+                    var bleach = game.Actors[3];
+                    bleach.Teleport(point - Vector3.right * 2);
+                    game.UseSkill(bleach, point);
+                    virus.Timers(game.Settings.respawnSeconds);
+                    virus.Teleport(point);
+                }
+                if (!protection && virus.Invulnerable && game.Elapsed > 8.05f)
+                {
+                    protection = true;
+                    yield return Shot(host ? "protected" : "immunity");
+                }
                 yield return null;
             }
-            var ok = air && skill && moved && hit && checkedPause && game.Actors[0].Energy < 59 && game.Grid.InfectionScore > 0 &&
+            var ok = protection && observed && game.Actors[1].Alive && checkedBlock && air && skill && moved && hit && checkedPause && game.Actors[0].Energy < 59 && game.Grid.InfectionScore > 0 &&
                 game.Actors.Count(a => a.Human) == 2 && lan.Stage == LanStage.Game;
             Debug.Log($"PROBE_DONE success={ok} host={host} jump={air} move={moved} skill={skill} " +
-                $"hit={hit} paused={checkedPause} energy={game.Actors[0].Energy} infected={game.Grid.InfectionScore} elapsed={game.Elapsed}");
+                $"hit={hit} paused={checkedPause} blocked={checkedBlock} direct={observed} protection={protection} energy={game.Actors[0].Energy} infected={game.Grid.InfectionScore} elapsed={game.Elapsed}");
+            // PNG compression can starve the input heartbeat during a held spray.
+            // Save the match captures only after both peers have finished playing.
+            foreach (var shot in frames)
+            {
+                File.WriteAllBytes(Path.Combine(directory, "Lan-" + shot.label + ".png"), shot.texture.EncodeToPNG());
+                Destroy(shot.texture);
+            }
             if (host) yield return new WaitForSecondsRealtime(1);
             Application.Quit(ok ? 0 : 1);
         }
 
+        private readonly List<(string label, Texture2D texture)> frames = new();
         private bool captured;
         private IEnumerator Shot(string label)
         {
@@ -130,8 +202,7 @@ namespace ShampooFairy.Mvp
             var tex = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
             tex.ReadPixels(new Rect(0, 0, tex.width, tex.height), 0, 0);
             tex.Apply();
-            File.WriteAllBytes(Path.Combine(directory, "Lan-" + label + ".png"), tex.EncodeToPNG());
-            Destroy(tex);
+            frames.Add((label, tex));
         }
 
         private void Update()

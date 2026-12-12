@@ -9,7 +9,14 @@ namespace ShampooFairy.Mvp
         public int Role;
         public float Energy = 100f;
         public float SlowRemaining, BlindRemaining, BoostRemaining, RespawnRemaining, SkillRemaining, AttackRemaining;
+        public const float RespawnProtectionSeconds = 10f;
+        public float InvulnerableRemaining { get; internal set; }
+        public bool Invulnerable => IsVirus && Alive && InvulnerableRemaining > 0f;
+        public float CleanseBlockedRemaining;
+        public bool CleanseBlocked => CleanseBlockedRemaining > 0;
         public int Hits;
+        public int CapturedBugs, Bombs;
+        internal float CaptureRemaining;
         internal bool Human;
         internal bool PortalRespawn;
         internal readonly PumpState Pump = new PumpState();
@@ -63,20 +70,58 @@ namespace ShampooFairy.Mvp
             BoostRemaining = Mathf.Max(0f, BoostRemaining - dt);
             SkillRemaining = Mathf.Max(0f, SkillRemaining - dt);
             AttackRemaining = Mathf.Max(0f, AttackRemaining - dt);
+            CaptureRemaining = Mathf.Max(0f, CaptureRemaining - dt);
+            if (Invulnerable)
+            {
+                InvulnerableRemaining -= dt;
+                if (InvulnerableRemaining < .0002f) InvulnerableRemaining = 0;
+            }
+            if (CleanseBlocked)
+            {
+                CleanseBlockedRemaining -= dt;
+                if (CleanseBlockedRemaining < .0002f) CleanseBlockedRemaining = 0;
+            }
             ThinkRemaining -= dt;
             // On the map or after a team switch there may be no movement input or bot
             // update. Advance gravity once per simulation step in either case.
             if (Alive && Airborne && !jumpAdvanced) AdvanceJump(Vector3.zero, dt);
             jumpAdvanced = false;
             if (RespawnRemaining <= 0) return;
-            RespawnRemaining = Mathf.Max(0f, RespawnRemaining - dt);
-            if (RespawnRemaining > 0) return;
-            // The set of usable portals can change during the countdown.
-            Teleport(PortalRespawn ? GetComponentInParent<MvpMatch>().PortalOrBase(Spawn) : Spawn);
+            RespawnRemaining -= dt;
+            if (RespawnRemaining > .0002f) return;
+            RespawnRemaining = 0;
+            // Fairies stay at the impact footprint. Only viruses return to a base or portal.
+            if (!IsVirus) Teleport(transform.position);
+            else
+            {
+                Teleport(PortalRespawn ? GetComponentInParent<MvpMatch>().PortalOrBase(Spawn) : Spawn);
+                SlowRemaining = BlindRemaining = 0;
+                InvulnerableRemaining = RespawnProtectionSeconds;
+            }
             PortalRespawn = false;
             Hits = 0;
             Energy = 100f;
             Visual.gameObject.SetActive(true);
+        }
+
+        internal void KnockOut(float seconds)
+        {
+            if (Channel != null)
+            {
+                Channel.ReservedBy = null;
+                Channel = null;
+                ChannelElapsed = 0;
+            }
+            RespawnRemaining = seconds;
+            Controller.enabled = false;
+            Visual.gameObject.SetActive(false);
+            Selection.gameObject.SetActive(false);
+            vertical = 0;
+            if (!IsVirus && Airborne) transform.position = Flat(transform.position);
+            Airborne = jumpAdvanced = false;
+            LastTarget = null;
+            Route.Clear();
+            RouteIndex = 0;
         }
 
         private float Speed(MvpSettings settings)

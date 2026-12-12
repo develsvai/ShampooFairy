@@ -33,9 +33,9 @@ namespace ShampooFairy.Mvp.Editor
                 PlayerSettings.defaultScreenWidth=1280;
                 PlayerSettings.defaultScreenHeight=800;
                 PlayerSettings.resizableWindow=true;
-                var name = probe ? "Bubble Manor Probe" : "Bubble Manor v21";
+                var name = probe ? "Bubble Manor Probe" : "Bubble Manor v24";
                 PlayerSettings.productName = name;
-                PlayerSettings.SetApplicationIdentifier(target, probe ? "com.shampoofairy.manor.probe" : "com.shampoofairy.manor.v21");
+                PlayerSettings.SetApplicationIdentifier(target, probe ? "com.shampoofairy.manor.probe" : "com.shampoofairy.manor.v24");
                 if (windows && backend != ScriptingImplementation.Mono2x)
                     PlayerSettings.SetScriptingBackend(target, ScriptingImplementation.Mono2x);
                 var output = windows ? $"Builds/{name} Windows x64/{name}.exe" : $"Builds/{name}.app";

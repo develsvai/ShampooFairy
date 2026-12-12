@@ -118,12 +118,61 @@ namespace ShampooFairy.Mvp.Editor
                     peer.Grid.InfectionLevel.SequenceEqual(match.Grid.InfectionLevel) &&
                     peer.Bugs.Select(b => b.Id).SequenceEqual(match.Bugs.Select(b => b.Id)),
                     "opening continues through host menu, live swarm and all 9600 infection levels agree");
+                match.Selected.Teleport(start);
+                virus.Teleport(start + Vector3.right * 3);
+                Frame();
+                var virusAttack = new ManorInput { Yaw = 270, Pitch = 4.4f, Keys = ActionKey.Attack };
+                Frame(virusAttack);
+                Require(match.Selected.CleanseBlockedRemaining > 19.9f &&
+                    match.Selected.CleanseBlockedRemaining == peer.Actors[0].CleanseBlockedRemaining &&
+                    match.Actors.Skip(1).All(a => a.CleanseBlockedRemaining == 0),
+                    "guest virus attack blocks only the targeted host fairy on both peers");
                 var late = MakeClient();
                 late.Lan.Join("늦은 참가", "127.0.0.1");
                 Wait(() => late.Lan.Stage == LanStage.Home, "in-progress join");
                 Require(late.Lan.Status.Contains("시작") && host.Humans == 2, "no mid-game join");
                 host.ReturnToLobby();
                 Wait(() => client.Stage == LanStage.Lobby, "return to lobby");
+
+                // A fresh round keeps the guest's captures independent of the first swarm.
+                host.StartGame();
+                Wait(() => client.Stage == LanStage.Game, "guest virus bomb round");
+                match.BotsEnabled = false;
+                var thrower = match.Actors.Last();
+                thrower.Teleport(start + Vector3.right * 3);
+                var hatch = match.Portals.Single(p => p.Producing);
+                var capture = new ManorInput { Yaw = 270, Pitch = 7.8f, Keys = ActionKey.Attack };
+                for (int count = 1; count <= 10; count++)
+                {
+                    var target = match.Bugs.FirstOrDefault() ?? match.SpawnBug(hatch);
+                    target.Root.transform.position = start + Vector3.right;
+                    Frame();
+                    Frame(capture);
+                    Require(thrower.CapturedBugs == count % 10 && thrower.Bombs == count / 10 &&
+                        peer.Selected.CapturedBugs == thrower.CapturedBugs && peer.Selected.Bombs == thrower.Bombs &&
+                        !match.Bugs.Contains(target) && peer.Bugs.All(b => b.Id != target.Id),
+                        $"guest virus capture {count} removes the bug and updates both inventories");
+                    for (int i = 0; i < 4; i++) Frame();
+                }
+                var bomb = new ManorInput { Yaw = 270, Pitch = 4.4f, Keys = ActionKey.Bomb };
+                match.Selected.Teleport(start);
+                match.Actors[1].Teleport(start + Vector3.left * 1.5f);
+                Frame();
+                int scoreBeforeImpact = match.Grid.InfectionScore;
+                Frame(bomb);
+                Require(thrower.Bombs == 0 && peer.Selected.Bombs == 0 && match.Selected.Alive,
+                    "guest throw spends exactly one bomb before impact");
+                for (int i = 0; i < 10 && match.Selected.Alive; i++) Frame();
+                Require(match.Spectating && !peer.Spectating && !peer.Actors[0].Alive &&
+                    match.Selected.RespawnRemaining > 29.9f &&
+                    match.Selected.RespawnRemaining == peer.Actors[0].RespawnRemaining &&
+                    match.Actors.Skip(1).All(a => a.Alive) && peer.Actors.Skip(1).All(a => a.Alive),
+                    "only the directly hit host spectates while the nearby fairy survives on both peers");
+                Require(match.Grid.InfectionScore > scoreBeforeImpact && match.Grid.InfectionLevel[InfectionCell(start)] > 0 &&
+                    peer.Grid.InfectionLevel.SequenceEqual(match.Grid.InfectionLevel),
+                    "guest bomb spreads contamination on the host and both floors agree");
+                host.ReturnToLobby();
+                Wait(() => client.Stage == LanStage.Lobby, "return after guest throw");
                 host.Prefer(4);
                 client.Prefer(0);
                 Wait(() => client.Players[0].Id == client.Me && host.Players.Last().Id == 0, "swap roles");
@@ -148,13 +197,17 @@ namespace ShampooFairy.Mvp.Editor
                 match.Grid.Infect(Cell(InfectionCenter(patch)));
                 var dir = Quaternion.LookRotation(InfectionCenter(patch) + Vector3.up * .07f -
                     (start + Vector3.up * .48f)).eulerAngles;
-                for (int i=0; i<=20; i++)
+                ManorInput SprayWithEnter()
                 {
                     SetDevices(Key.Enter);
                     var input = peer.ReadLanInput(.05f);
                     input.Yaw = dir.y;
                     input.Pitch = dir.x;
-                    Frame(input);
+                    return input;
+                }
+                for (int i=0; i<=20; i++)
+                {
+                    Frame(SprayWithEnter());
                     if (i == 2) Require(sources.Count(s => s.clip && s.clip.name == "Spray" && s.volume > 0) == 1,
                         "one nearby guest stream audible on host");
                 }
@@ -206,6 +259,28 @@ namespace ShampooFairy.Mvp.Editor
                 Require(fairy.SkillRemaining > 0 && match.Selected.Hits == 1 &&
                     peer.HitMarkerRemaining == 0 && match.HitMarkerRemaining == 0,
                     "previous marker fades and a missed Q spends cooldown without confirming a hit");
+
+                // Interrupt a live predicted spray and try both holding and pressing again.
+                fairy.Teleport(start);
+                match.Selected.Teleport(start + Vector3.right * 3);
+                Frame();
+                Frame(SprayWithEnter());
+                Require(fairy.Pump.Spraying && peer.Spraying, "guest is spraying before host virus hits");
+                Frame(SprayWithEnter(), virusAttack);
+                Require(!fairy.Pump.Spraying && !peer.Spraying && fairy.CleanseBlockedRemaining > 19.9f &&
+                    fairy.CleanseBlockedRemaining == peer.Selected.CleanseBlockedRemaining,
+                    "host virus stops the guest stream and its prediction on the hit snapshot");
+                float blockedEnergy = fairy.Energy;
+                match.Grid.Infect(Cell(InfectionCenter(patch)));
+                Frame(SprayWithEnter());
+                SetDevices();
+                Frame();
+                Frame(SprayWithEnter());
+                SetDevices();
+                Require(!fairy.Pump.Spraying && !peer.Spraying && fairy.Energy == blockedEnergy &&
+                    peer.Selected.Energy == blockedEnergy && match.Grid.InfectionLevel[patch] == 2 &&
+                    peer.Grid.InfectionLevel[patch] == 2,
+                    "blocked guest Enter hold and re-press cannot spend energy or cleanse");
                 var producing = match.Portals.Single(p => p.Producing);
                 var remotePortal = peer.Portals[match.Portals.IndexOf(producing)];
                 fairy.Teleport(producing.Position);
@@ -226,6 +301,8 @@ namespace ShampooFairy.Mvp.Editor
                     match.PortalOrBase(match.Selected.Spawn) == match.Selected.Spawn,
                     "repeat E cannot extend the pause, charge again, spawn a bug or offer a respawn");
                 for (int i = 0; i < 397; i++) Frame();
+                Require(fairy.CleanseBlockedRemaining == 0 && peer.Selected.CleanseBlockedRemaining == 0,
+                    "host and guest clear the cleanse block after 20 seconds");
                 Require(!producing.Producing && producing.SpawnClock == clock && remotePortal.SpawnClock == clock &&
                     survivors.SequenceEqual(match.Bugs.Select(b => b.Id)) && survivors.SequenceEqual(peer.Bugs.Select(b => b.Id)),
                     "paused portal preserves its spawn clock and existing swarm on both peers");
@@ -273,13 +350,18 @@ namespace ShampooFairy.Mvp.Editor
                 var victim = match.Selected;
                 var replica = peer.Actors.Last();
                 var originalBase = victim.Spawn;
-                void SuppressWithBleach()
+                void CastBleach()
                 {
                     bleach.Teleport(start);
                     victim.Teleport(start + Vector3.right * 3);
                     Frame();
                     Frame(new ManorInput { Yaw = 90, Keys = ActionKey.Skill });
+                }
+                void SuppressWithBleach()
+                {
+                    CastBleach();
                     Require(!victim.Alive && !replica.Alive &&
+                        !victim.Invulnerable && !replica.Invulnerable &&
                         Mathf.Abs(victim.RespawnRemaining - match.Settings.respawnSeconds) < .1f &&
                         victim.RespawnRemaining == replica.RespawnRemaining && peer.HitMarkerRemaining > 0 &&
                         peer.HitMarkerSuppressed && match.HitMarkerRemaining == 0,
@@ -292,7 +374,11 @@ namespace ShampooFairy.Mvp.Editor
                     Require(victim.Alive && replica.Alive && victim.Hits == 0 && replica.Hits == 0 &&
                         Vector3.Distance(victim.transform.position, replica.transform.position) < .01f,
                         "respawn pose and cleared hit count agree on host and guest");
+                    Require(victim.Invulnerable && replica.Invulnerable &&
+                        victim.InvulnerableRemaining == 10f && replica.InvulnerableRemaining == 10f,
+                        "host and guest start ten seconds of virus protection at respawn");
                 }
+                Require(!victim.Invulnerable && !replica.Invulnerable, "initial spawn has no virus protection");
                 SuppressWithBleach();
                 // Change the pool during the countdown so a destination cached on hit cannot pass.
                 var closed = match.Portals.Single(p => p.Active);
@@ -306,11 +392,52 @@ namespace ShampooFairy.Mvp.Editor
                 AwaitReturn();
                 Require(candidates.Any(p => Vector3.Distance(victim.transform.position, p.Position) < .01f) &&
                     victim.Spawn == originalBase, "bleach respawn uses a currently open portal and preserves the base");
+                CastBleach();
+                Require(bleach.SkillRemaining > 0 && peer.Selected.SkillRemaining > 0 &&
+                    victim.Alive && replica.Alive && victim.Hits == 0 && replica.Hits == 0 &&
+                    match.HitMarkerRemaining == 0 && peer.HitMarkerRemaining == 0,
+                    "guest bleach Q against a protected virus gives no damage, suppression or hit marker");
+                // CastBleach advanced two 50 ms frames. Stop at the final protected frame.
+                for (int i = 2; i < 199; i++) Frame();
+                Require(victim.Invulnerable && replica.Invulnerable &&
+                    Mathf.Abs(victim.InvulnerableRemaining - .05f) < .001f &&
+                    victim.InvulnerableRemaining == replica.InvulnerableRemaining,
+                    "both peers still see protection at 9.95 seconds");
+                Frame();
+                Require(!victim.Invulnerable && !replica.Invulnerable &&
+                    victim.InvulnerableRemaining == 0 && replica.InvulnerableRemaining == 0,
+                    "virus protection expires on both peers at ten seconds");
                 SuppressWithBleach();
                 foreach (var p in candidates) { p.Active = false; p.Sealed = true; }
                 AwaitReturn();
                 Require(Vector3.Distance(victim.transform.position, originalBase) < .01f,
                     "bleach respawn falls back to base when only sealed or inactive portals remain");
+
+                // Reverse the roles to check the guest's local prediction during spectating.
+                victim.Bombs = 1;
+                victim.Teleport(start + Vector3.right * 3);
+                bleach.Teleport(start);
+                Frame();
+                var downAt = bleach.transform.position;
+                Frame(local: bomb);
+                for (int i = 0; i < 10 && bleach.Alive; i++) Frame();
+                Require(!match.Spectating && peer.Spectating && peer.Selected == peer.Actors[3] &&
+                    !bleach.Alive && bleach.RespawnRemaining == peer.Selected.RespawnRemaining,
+                    "direct hit puts the guest into spectator mode without changing seats");
+                Frame(new ManorInput { Z = 1, Yaw = 90, Keys = ActionKey.Skill | ActionKey.Jump });
+                Require(victim.Alive && bleach.SkillRemaining == 0 && !bleach.Airborne && !peer.Selected.Airborne &&
+                    Vector3.Distance(bleach.transform.position, downAt) < .01f &&
+                    Vector3.Distance(peer.Selected.transform.position, downAt) < .01f,
+                    $"spectator cannot move, jump or use bleach on either peer (alive={victim.Alive}, jump={bleach.Airborne}/{peer.Selected.Airborne}, from={downAt:F4}, now={bleach.transform.position:F4}/{peer.Selected.transform.position:F4})");
+                for (int i = 0; i < 580; i++) Frame();
+                Require(peer.Spectating && !bleach.Alive && bleach.RespawnRemaining <= 1f,
+                    "the guest is still spectating after 29 seconds");
+                for (int i = 0; i < 22 && !bleach.Alive; i++) Frame();
+                Require(bleach.Alive && peer.Selected.Alive && !peer.Spectating &&
+                    !bleach.Invulnerable && !peer.Selected.Invulnerable &&
+                    Vector3.Distance(bleach.transform.position, downAt) < .01f &&
+                    Vector3.Distance(peer.Selected.transform.position, downAt) < .01f,
+                    "guest returns to the impact position on both peers after 30 seconds");
                 host.ReturnToLobby();
                 Wait(() => client.Stage == LanStage.Lobby, "return after bleach respawns");
                 client.Prefer(4);

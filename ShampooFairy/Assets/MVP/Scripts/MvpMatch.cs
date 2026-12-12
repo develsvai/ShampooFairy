@@ -114,6 +114,7 @@ namespace ShampooFairy.Mvp
         {
             SuspendMovement();
             ResetRoundSound();
+            ClearBombs();
             ResetNetworkInput();
             nextBugId = 0;
             var demo = AutoStart && Seed == initialSeed;
@@ -236,7 +237,7 @@ namespace ShampooFairy.Mvp
 
         public void Select(MvpActor actor)
         {
-            if (actor == null || !Actors.Contains(actor)) return;
+            if (actor == null || Spectating || (!actor.IsVirus && !actor.Alive) || !Actors.Contains(actor)) return;
             if (Selected != null)
             {
                 Selected.Selection.gameObject.SetActive(false);
@@ -245,7 +246,7 @@ namespace ShampooFairy.Mvp
             }
             StopPump();
             actor.LastTarget = null;
-            TargetingBug = false;
+            TargetingBug = TargetingFairy = false;
             Selected = actor;
             HitMarkerRemaining = 0;
             HitMarkerSuppressed = false;
@@ -331,6 +332,7 @@ namespace ShampooFairy.Mvp
                 Art.AnimatePortal(p, Elapsed);
             }
             foreach (var bug in Bugs) StepBug(bug, dt);
+            AdvanceBombs(dt, true);
             foreach (var p in Pickups)
             {
                 if (p.Remaining > 0)
@@ -403,27 +405,47 @@ namespace ShampooFairy.Mvp
 
         public bool AttackBug(MvpActor actor, Bug bug)
         {
-            if (actor == null || actor.IsVirus || !actor.Alive || actor.Channeling || actor.AttackRemaining > 0
+            if (actor == null || !actor.Alive || actor.Channeling || RoundOver
+                || (actor.IsVirus ? actor.CaptureRemaining : actor.AttackRemaining) > 0
                 || !Bugs.Contains(bug)) return false;
             if (Vector3.Distance(Flat(actor.transform.position), bug.Position) > Settings.attackRange
                 || !Grid.LineClear(actor.transform.position, bug.Position)) return false;
-            actor.AttackRemaining = .16f;
+            if (actor.IsVirus) actor.CaptureRemaining = .16f;
+            else actor.AttackRemaining = .16f;
             actor.Face(bug.Position);
             Beam(actor, bug.Position);
-            Pulse(bug.Position, MvpVisuals.Mint);
+            Pulse(bug.Position, actor.IsVirus ? MvpVisuals.Violet : MvpVisuals.Mint);
             Bugs.Remove(bug);
             bug.Root.SetActive(false);
             Destroy(bug.Root);
-            RemovedBugs++;
             if (actor == Selected) TargetingBug = false;
-            Tell(actor, "감염체 제거  +1");
+            if (actor.IsVirus) CreditCapture(actor);
+            else
+            {
+                RemovedBugs++;
+                Tell(actor, "감염체 제거  +1");
+            }
             return true;
+        }
+
+        // Only solo play and the LAN host apply a hit. Interrupt the current pump
+        // immediately, including its remote water mesh, without touching other actions.
+        private void BlockCleanse(MvpActor virus, MvpActor fairy)
+        {
+            if (virus.AttackRemaining > 0) return;
+            virus.AttackRemaining = Settings.virusAttackCooldown;
+            fairy.CleanseBlockedRemaining = Settings.cleanseBlockSeconds;
+            StopPump(fairy);
+            Beam(virus, fairy.transform.position + Vector3.up * .15f);
+            Pulse(fairy.transform.position, MvpVisuals.Violet);
+            Tell(fairy, $"바이러스 피격 · {Settings.cleanseBlockSeconds:0}초 동안 정화 불가");
+            ConfirmHit(virus, false);
         }
 
         // A bot aims once at the closest stained tile on each decision.
         private bool CleanBotSpot(MvpActor actor, Vector3 point)
         {
-            if (actor.Energy < Settings.cleanseCost || !Grid.LineClear(actor.transform.position, point)) return false;
+            if (actor.CleanseBlocked || actor.Energy < Settings.cleanseCost || !Grid.LineClear(actor.transform.position, point)) return false;
             if (WashSpot(actor.transform.position, point) == 0) return false;
             actor.Face(point);
             actor.Energy -= Settings.cleanseCost;
@@ -559,7 +581,8 @@ namespace ShampooFairy.Mvp
             bool hit = false, suppressed = false;
             foreach (var other in Actors)
             {
-                if (!other.Alive) continue;
+                // Ignore the protected target before applying any status or confirming a hit.
+                if (!other.Alive || other.Invulnerable) continue;
                 var delta = Flat(other.transform.position) - position;
                 if (delta.magnitude > Settings.skillRange || !Grid.LineClear(position, other.transform.position)) continue;
                 if (!other.IsVirus)
@@ -574,13 +597,15 @@ namespace ShampooFairy.Mvp
                 hit = true;
                 suppressed |= !other.Alive;
             }
-            if (hit)
-            {
-                if (actor == Selected) ShowHitMarker(suppressed);
-                else if (actor.Human && Multiplayer && Lan.IsHost)
-                    Lan.ConfirmHit(Actors.IndexOf(actor), suppressed);
-            }
+            if (hit) ConfirmHit(actor, suppressed);
             return true;
+        }
+
+        private void ConfirmHit(MvpActor actor, bool suppressed)
+        {
+            if (actor == Selected) ShowHitMarker(suppressed);
+            else if (actor.Human && Multiplayer && Lan.IsHost)
+                Lan.ConfirmHit(Actors.IndexOf(actor), suppressed);
         }
 
         internal void ShowHitMarker(bool suppressed)
@@ -606,17 +631,8 @@ namespace ShampooFairy.Mvp
                 Tell(virus, $"피격  {virus.Hits}/{Settings.virusHitsToSuppress}");
                 return;
             }
-            if (virus.Channel != null)
-            {
-                virus.Channel.ReservedBy = null;
-                virus.Channel = null;
-                virus.ChannelElapsed = 0;
-            }
             virus.PortalRespawn = bleach;
-            virus.RespawnRemaining = Settings.respawnSeconds;
-            virus.Controller.enabled = false;
-            virus.Visual.gameObject.SetActive(false);
-            virus.Selection.gameObject.SetActive(false);
+            virus.KnockOut(Settings.respawnSeconds);
             Tell(virus, bleach ? "락스 피격 · 활성 포탈 또는 거점에서 복귀" : "제압됨 · 거점에서 복귀");
         }
 
@@ -665,12 +681,28 @@ namespace ShampooFairy.Mvp
 
         private void PlanVirus(MvpActor actor, Vector3 position)
         {
-            var threat = Actors.FirstOrDefault(a => !a.IsVirus && (a.transform.position - position).sqrMagnitude < 36
+            var threat = Actors.FirstOrDefault(a => !a.IsVirus && a.Alive && (a.transform.position - position).sqrMagnitude < 36
                 && Grid.LineClear(position, a.transform.position));
             if (threat != null)
             {
+                if (actor.Bombs > 0 || (!threat.CleanseBlocked && actor.AttackRemaining <= 0))
+                {
+                    var eye = position + Vector3.up * .53f;
+                    var ray = new Ray(eye, threat.transform.position + Vector3.up * .30f - eye);
+                    if (FairyInSight(actor, ray, out _) == threat)
+                    {
+                        if (actor.Bombs > 0) ThrowBomb(actor, ray);
+                        else BlockCleanse(actor, threat);
+                    }
+                }
                 actor.Navigate(Grid, PortalPoints.OrderByDescending(p => (p - threat.transform.position).sqrMagnitude).First());
                 return;
+            }
+            // Leave the first wave and at least two spreaders on the map.
+            if (Elapsed > 8 && Bugs.Count > 2 && actor.Bombs == 0)
+            {
+                var nearby = Bugs.OrderBy(b => (position - b.Position).sqrMagnitude).First();
+                if ((position - nearby.Position).sqrMagnitude < 9) AttackBug(actor, nearby);
             }
             var portal = ActionPortal(actor);
             if (portal != null)
@@ -700,14 +732,14 @@ namespace ShampooFairy.Mvp
             }
             if (actor.SkillRemaining <= 0)
             {
-                var target = Actors.FirstOrDefault(a => a.IsVirus && a.Alive
+                var target = Actors.FirstOrDefault(a => a.IsVirus && a.Alive && !a.Invulnerable
                     && Vector3.Distance(position, a.transform.position) <= Settings.skillRange
                     && Grid.LineClear(position, a.transform.position));
                 if (target != null && UseSkill(actor, target.transform.position)) return;
             }
             var bug = Bugs.OrderBy(b => (position - b.Position).sqrMagnitude).FirstOrDefault();
             if (bug != null && (position - bug.Position).sqrMagnitude < 10 && AttackBug(actor, bug)) return;
-            if (Grid.InfectedCount > 0 && (actor.Role % 2 == 1 || bug == null))
+            if (!actor.CleanseBlocked && Grid.InfectedCount > 0 && (actor.Role % 2 == 1 || bug == null))
             {
                 var best = -1;
                 var nearest = float.PositiveInfinity;
@@ -738,6 +770,7 @@ namespace ShampooFairy.Mvp
             bool local = actor == Selected && FirstPerson;
             var origin = local ? ViewCamera.ViewportToWorldPoint(new Vector3(.5f, .12f, .26f))
                                : actor.transform.position + Vector3.up * .37f;
+            beam.sharedMaterial = Art.Mat(actor.IsVirus ? MvpVisuals.Violet : MvpVisuals.Mint);
             beam.startWidth = local ? .012f : .045f;
             beam.endWidth = local ? .036f : .024f;
             target += Vector3.up * .15f;
@@ -766,6 +799,7 @@ namespace ShampooFairy.Mvp
         private void OnDestroy()
         {
             Lan?.Dispose();
+            ClearBombs();
             ResetNetworkInput();
             spray?.Dispose();
             infection?.Dispose();
