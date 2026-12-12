@@ -17,6 +17,7 @@ namespace ShampooFairy.Mvp
         private static readonly string[] Names = { "샴푸", "린스", "비누", "락스", "바이러스" };
         private static readonly string[] Skills = { "거품 실명", "감속 · 아군 가속", "2연타", "직격 제압", "포탈 생성" };
         private MvpMatch match;
+        private string gameTitle;
         private Font font;
         private GUIStyle text;
         private GUIStyle sliderThumb;
@@ -50,6 +51,7 @@ namespace ShampooFairy.Mvp
         private void Awake()
         {
             match = GetComponent<MvpMatch>();
+            gameTitle = Application.productName;
             font = Font.CreateDynamicFontFromOSFont(new[] {
                 "Apple SD Gothic Neo", "AppleGothic", "Malgun Gothic", "Noto Sans CJK KR", "NanumGothic", "Arial Unicode MS"
             }, 18);
@@ -103,9 +105,8 @@ namespace ShampooFairy.Mvp
             var alive = 0;
             foreach (var p in match.Portals) if (p.Producing) alive++;
             Card(Brand);
-            Bottle(55, 55, Mint);
-            Label(85, 28, 156, 32, "샴푸요정", 23, Color.white, true);
-            Label(86, 59, 159, 24, $"활성 포탈 {alive}   감염체 {match.Bugs.Count}", 15, Soft);
+            Label(39, 28, 194, 32, gameTitle, 23, Color.white, true);
+            Label(40, 59, 193, 24, $"활성 포탈 {alive}   감염체 {match.Bugs.Count}", 15, Soft);
 
             Card(Score);
             var x = Score.x;
@@ -550,9 +551,8 @@ namespace ShampooFairy.Mvp
             var x = W / 2 - 290;
             var y = H / 2 - 330;
             Card(new Rect(x - 30, y - 26, 640, 712));
-            Bottle(x + 26, y + 33, Mint);
-            Label(x + 60, y, 380, 40, "샴푸요정   /   버블 저택", 26, Color.white, true);
-            Label(x + 61, y + 38, 520, 26, "나머지 캐릭터는 봇이 맡아요. 요정 4명당 바이러스 1명을 추천해요.", 15, Soft);
+            Label(x, y, 440, 40, gameTitle, 26, Color.white, true);
+            Label(x + 1, y + 38, 579, 26, "나머지 캐릭터는 봇이 맡아요. 요정 4명당 바이러스 1명을 추천해요.", 15, Soft);
             if (match.Lan != null)
             {
                 if (Button(new Rect(x + 460, y, 120, 36), "LAN 홈", false)) { match.Lan.Leave(); return; }
@@ -591,32 +591,33 @@ namespace ShampooFairy.Mvp
                 match.ResumePlay();
         }
 
-        private void DrawSliderTrack(Rect track, float fraction, Color accent)
+        private void DrawSliderTrack(Rect track, float fraction, Color accent, bool onPaper = false)
         {
             var width = track.width - SliderThumb.fixedWidth;
             var left = track.x + SliderThumb.fixedWidth / 2;
             Meter(left, track.y + 15, width, 8, fraction, accent);
+            if (onPaper) Disc(left + width * fraction, track.y + 19, 11, Ink.linear);
             Disc(left + width * fraction, track.y + 19, 9, Color.white);
         }
 
-        private void DrawVolumes(float x, float y, float width = 580)
+        private void DrawVolumes(float x, float y, float width = 580, bool onPaper = false)
         {
             var sound = match.Sound;
             float half = (width - 32) / 2;
-            var music = VolumeSlider(x, y, half, "배경음", sound.MusicVolume, Mint);
-            var effects = VolumeSlider(x + half + 32, y, half, "효과음", sound.EffectsVolume, Lilac);
+            var music = VolumeSlider(x, y, half, "배경음", sound.MusicVolume, Mint, onPaper);
+            var effects = VolumeSlider(x + half + 32, y, half, "효과음", sound.EffectsVolume, Lilac, onPaper);
             if (!Mathf.Approximately(music, sound.MusicVolume)) sound.MusicVolume = music;
             if (!Mathf.Approximately(effects, sound.EffectsVolume)) sound.EffectsVolume = effects;
         }
 
-        private float VolumeSlider(float x, float y, float width, string title, float current, Color accent)
+        private float VolumeSlider(float x, float y, float width, string title, float current, Color accent, bool onPaper)
         {
-            Label(x, y, 60, 38, title, 17, Color.white, true);
+            Label(x, y, 60, 38, title, 17, onPaper ? Ink : Color.white, true);
             var track = new Rect(x + 66, y, width - 124, 38);
             var value = GUI.HorizontalSlider(track, current, 0, 1, GUIStyle.none, SliderThumb);
             if (!Mathf.Approximately(value, current)) value = Mathf.Round(value * 100) / 100;
-            DrawSliderTrack(track, value, accent);
-            Right(x + width - 54, y, 54, 38, $"{value * 100:0}%", 16, accent);
+            DrawSliderTrack(track, value, accent, onPaper);
+            Right(x + width - 54, y, 54, 38, $"{value * 100:0}%", 16, onPaper ? Slate : accent);
             return value;
         }
 
