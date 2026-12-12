@@ -332,6 +332,28 @@ namespace ShampooFairy.Mvp.Editor
                 m.UpdateCamera();
                 Capture(m.ViewCamera, "Virus-" + phase);
             }
+            void CheckSplash(string sheet, int ticks)
+            {
+                Sprite previous = null;
+                int seen = 0;
+                for (int i = 0; i < ticks; i++)
+                {
+                    Sim(1);
+                    m.UpdateCamera();
+                    if (!splash.enabled || splash.sprite == previous) continue;
+                    var sprite = splash.sprite;
+                    var texture = sprite.texture;
+                    int w = texture.width / 4, h = texture.height / 2;
+                    var cell = new Rect(seen % 4 * w, (1 - seen / 4) * h, w, h);
+                    Require(!ball.enabled && texture.name == sheet && sprite.rect == cell,
+                        $"{sheet} plays cell {seen} at impact with the projectile hidden");
+                    if (seen == 3) Shot(sheet.ToLowerInvariant());
+                    previous = sprite;
+                    seen++;
+                }
+                Require(seen == 8 && !splash.enabled && !virus.VirusAction.Busy,
+                    $"{sheet} plays eight frames once and clears");
+            }
             m.ViewCamera.aspect = 1.6f;
             Shot("ready");
             Require(bat.enabled && !ball.enabled && !splash.enabled, "virus holds the short bat at rest");
@@ -340,20 +362,13 @@ namespace ShampooFairy.Mvp.Editor
             Shot("swing");
             Require(!splash.enabled && !virus.Channeling, "the swing precedes the mud impact");
             Input();
-            Sim(3);
-            Shot("mud");
-            Require(splash.enabled && splash.sprite.name == "Mud", "bat throws a crown of mud");
-            Sim(10);
+            CheckSplash("Mud", 13);
             Input(buttons:2);
             Sim(9);
             Shot("flight");
             Require(ball.enabled && !splash.enabled && ball.transform.position.y > .6f,
                 "slime ball arcs above the floor");
-            Sim(11);
-            Shot("pop");
-            Require(!ball.enabled && splash.enabled && splash.sprite.name == "Pop",
-                "landing switches from the ball to the comic burst");
-            Sim(13);
+            CheckSplash("Pop", 24);
             Input(buttons:2);
             m.UpdateCamera();
             m.ViewCamera.ResetAspect();

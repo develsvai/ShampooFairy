@@ -6,7 +6,8 @@ namespace ShampooFairy.Mvp
     internal sealed class VirusArtwork
     {
         internal readonly Sprite[] Bat = new Sprite[8], Bomb = new Sprite[8];
-        internal readonly Sprite Mud = Load("Mud", .08f), Pop = Load("Pop", .18f);
+        internal readonly Sprite[] Mud = LoadSplash("Mud", .125f, 2.1f);
+        internal readonly Sprite[] Pop = LoadSplash("Pop", .5f, 1.24f);
 
         internal VirusArtwork()
         {
@@ -26,12 +27,29 @@ namespace ShampooFairy.Mvp
             return sprite;
         }
 
+        // The sheets read left to right from the top. Unity measures rects from the bottom.
+        private static Sprite[] LoadSplash(string key, float pivot, float worldWidth)
+        {
+            var sheet = Resources.Load<Texture2D>("VirusFX/" + key);
+            const int columns = 4, rows = 2;
+            int width = sheet.width / columns, height = sheet.height / rows;
+            var frames = new Sprite[columns * rows];
+            for (int i = 0; i < frames.Length; i++)
+            {
+                var rect = new Rect(i % columns * width, (rows - 1 - i / columns) * height, width, height);
+                frames[i] = Sprite.Create(sheet, rect, new Vector2(.5f, pivot), width / worldWidth,
+                    0, SpriteMeshType.FullRect);
+                frames[i].name = key + i;
+            }
+            return frames;
+        }
+
         internal void Dispose()
         {
             foreach (var s in Bat) Object.Destroy(s);
             foreach (var s in Bomb) Object.Destroy(s);
-            Object.Destroy(Mud);
-            Object.Destroy(Pop);
+            foreach (var s in Mud) Object.Destroy(s);
+            foreach (var s in Pop) Object.Destroy(s);
         }
     }
 
@@ -195,17 +213,18 @@ namespace ShampooFairy.Mvp
 
         private void DrawSplash(Transform view, float t)
         {
-            // A quick crown followed by a wider, sinking splash and independently falling drops.
+            // Use elapsed time so a slow render frame cannot extend the action or replay the hit.
             float distance = Vector3.Distance(view.position, Target);
             float size = Mathf.Min(Thrown ? 1.86f : .79f, .62f * distance);
-            float spread = 1 - Mathf.Pow(1 - t, 8);
-            float collapse = Mathf.SmoothStep(0, 1, (t - .26f) / .74f);
-            float height = Thrown ? 1 + .15f * collapse : 1 - .89f * collapse;
-            splash.sprite = Thrown ? art.Pop : art.Mud;
-            splash.color = new Color(1, 1, 1, 1 - collapse * collapse);
-            var position = Target + Vector3.up * (Thrown ? .14f * size * t : 0);
+            var frames = Thrown ? art.Pop : art.Mud;
+            int frame = Mathf.Min((int)(t * frames.Length), frames.Length - 1);
+            splash.sprite = frames[frame];
+            splash.color = new Color(1, 1, 1, 1 - Mathf.SmoothStep(0, 1, (t - .85f) / .15f));
+            // The mud stays grounded. Lift the spark as its cloud opens above the landing point.
+            float cloudHeight = Thrown ? size * Mathf.SmoothStep(.12f, .47f, t * 3) : 0;
+            var position = Target + Vector3.up * cloudHeight;
             splash.transform.SetPositionAndRotation(position, view.rotation);
-            splash.transform.localScale = new Vector3(1 + .16f * collapse, height, 1) * (size * (.22f + .78f * spread));
+            splash.transform.localScale = Vector3.one * size;
 
             // Ballistic trajectories in world space. The little blobs settle at floor height.
             float radius = size * (Thrown ? .78f : 1.22f);
@@ -220,7 +239,8 @@ namespace ShampooFairy.Mvp
                 var droplet = drops[i];
                 droplet.position = Target + radial * (reach * u) + Vector3.up * (arc * lift);
                 droplet.rotation = Quaternion.LookRotation(radial * reach + Vector3.up * (4 * lift * (1 - 2 * u)));
-                float width = size * (.025f + .012f * (i % 4)) * Mathf.Sqrt(arc);
+                // Keep the foreground beads smaller than the inked droplets in each cel.
+                float width = size * (.016f + .008f * (i % 4)) * Mathf.Sqrt(arc);
                 droplet.localScale = new Vector3(1, 1, 1.6f) * width;
             }
         }

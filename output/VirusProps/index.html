@@ -24,13 +24,22 @@ nav{display:grid;grid-template-columns:repeat(8,1fr);margin:24px 0 14px;gap:6px}
 label{position:relative;background:white;border-radius:15px;cursor:pointer;padding:13px 1px;font-size:14px;font-weight:bold;border:1px solid #d9c3e6}
 label:hover{background:#f5d7ff}label:has(:checked){background:#4d1c61;color:#fff57b;border-color:#4d1c61}
 label:focus-within{outline:3px solid #b168d1;outline-offset:1px}
-input{position:absolute;opacity:0;width:1px;height:1px}
+nav input{position:absolute;opacity:0;width:1px;height:1px}
 footer{font-size:14px;color:#725082;line-height:1.65}
 video{display:block;width:100%;aspect-ratio:16/9;border-radius:22px;background:#291632}
 h2{font-size:22px;letter-spacing:-.04em;text-align:left;margin:30px 0 12px}
-.effects{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px}
-.effects img{display:block;width:100%;height:clamp(115px,20vw,220px);margin:0 auto 16px;object-position:center}
-.effects a{min-width:0}
+.effects{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:16px 8px}
+.effects>div{min-width:0;align-self:end}
+.cel{width:100%;aspect-ratio:4/3;margin:auto;background-size:400% 200%;background-position:100% 0;background-repeat:no-repeat}
+#mud{background-image:url("FX/MudSheet.png")}
+#pop{background-image:url("FX/PopSheet.png");width:75%;aspect-ratio:1}
+.effects a{display:block}
+.effects .original{font-size:13px;padding:3px;color:#784287}
+.playback{grid-column:1/-1;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;padding:10px 2px 4px}
+button{font:inherit;font-weight:bold;background:#4d1c61;color:white;padding:9px 15px;border:0;border-radius:18px;cursor:pointer}
+button:hover{background:#7e348f}
+#scrub{accent-color:#66237a;width:min(55%,240px)}
+output{font-weight:bold;font-variant-numeric:tabular-nums}
 @media(max-width:720px){nav{grid-template-columns:repeat(4,1fr)}aside{padding:6px 10px}article+article img{height:min(38vh,56vw)}}
 main:has(#v0:checked) #pair0{display:grid}
 main:has(#v1:checked) #pair1{display:grid}
@@ -44,6 +53,19 @@ main:has(#v7:checked) #pair7{display:grid}
 <main>
 <header><div><strong>샴푸의 요정</strong><h1>바이러스의 진흙 배트와 슬라임 폭탄</h1></div><aside>8방향</aside></header>
 <video controls playsinline preload="metadata" poster="Action.jpg" src="VirusActions.mp4" aria-label="바이러스와 요정의 시점에서 본 배트와 슬라임 폭탄"></video>
+<h2>타격과 파열 · 8프레임</h2>
+<section class="effects" aria-label="타격과 파열 스프라이트 애니메이션">
+<div><div class="cel" id="mud" role="img" aria-label="솟아올라 바닥에 퍼지는 진흙"></div>
+<a download href="FX/MudSheet.png">진흙 튀기기<small>좌클릭 · 시트 PNG ↓</small></a>
+<a class="original" download href="FX/Mud.png">원화 ↓</a></div>
+<div><div class="cel" id="pop" role="img" aria-label="노란 섬광이 보라색 방울로 흩어지는 모습"></div>
+<a download href="FX/PopSheet.png">슬라임 폭발<small>우클릭 · 시트 PNG ↓</small></a>
+<a class="original" download href="FX/Pop.png">원화 ↓</a></div>
+<div class="playback">
+<button type="button" id="play">재생</button><button type="button" id="slow">느리게 보기</button>
+<input id="scrub" type="range" min="1" max="8" value="4" aria-label="프레임 선택"><output for="scrub">4 / 8</output>
+</div>
+</section>
 <h2>방향별 소품</h2>
 <section aria-label="선택한 방향의 소품">
 <div class="views" id="pair0"><article><img alt="야구 방망이 정면" src="Bat/Bat-00-Front.png"><a download href="Bat/Bat-00-Front.png">야구 방망이<small>정면 · PNG ↓</small></a></article><article><img alt="슬라임 폭탄 정면" src="SlimeBomb/SlimeBomb-00-Front.png"><a download href="SlimeBomb/SlimeBomb-00-Front.png">슬라임 폭탄<small>정면 · PNG ↓</small></a></article></div>
@@ -57,9 +79,28 @@ main:has(#v7:checked) #pair7{display:grid}
 </section>
 <nav aria-label="방향 선택"><label><input type="radio" name="direction" id="v0" checked>정면</label><label><input type="radio" name="direction" id="v1">오른쪽 앞</label><label><input type="radio" name="direction" id="v2">오른쪽</label><label><input type="radio" name="direction" id="v3">오른쪽 뒤</label><label><input type="radio" name="direction" id="v4">뒷면</label><label><input type="radio" name="direction" id="v5">왼쪽 뒤</label><label><input type="radio" name="direction" id="v6">왼쪽</label><label><input type="radio" name="direction" id="v7">왼쪽 앞</label></nav>
 <footer>방향을 선택하면 두 소품이 함께 돌아갑니다. 소품 이름을 누르면 투명 PNG를 저장할 수 있어요.</footer>
-<h2>타격과 파열</h2>
-<section class="effects" aria-label="액션 원화">
-<a download href="FX/Mud.png"><img alt="갈색 진흙이 양옆으로 튀는 모습" src="FX/Mud.png">진흙 튀기기<small>좌클릭 · PNG ↓</small></a>
-<a download href="FX/Pop.png"><img alt="노란 섬광과 보라색 슬라임" src="FX/Pop.png">슬라임 폭발<small>우클릭 · PNG ↓</small></a>
-</section>
+<script>
+const cels = document.querySelectorAll('.cel');
+const scrub = document.querySelector('#scrub');
+const counter = document.querySelector('output');
+let animation;
+function show(i) {
+  scrub.value = i + 1;
+  counter.value = (i + 1) + ' / 8';
+  for (const cel of cels) cel.style.backgroundPosition = (i % 4 * 100 / 3) + '% ' + (i < 4 ? 0 : 100) + '%';
+}
+function play(duration) {
+  cancelAnimationFrame(animation);
+  const start = performance.now();
+  function advance(now) {
+    const i = Math.floor(Math.max(0, now - start) / duration * 8);
+    show(Math.min(i, 7));
+    if (i < 7) animation = requestAnimationFrame(advance);
+  }
+  advance(start);
+}
+document.querySelector('#play').onclick = () => play(530);
+document.querySelector('#slow').onclick = () => play(2120);
+scrub.oninput = () => { cancelAnimationFrame(animation); show(Number(scrub.value) - 1); };
+</script>
 </main></html>

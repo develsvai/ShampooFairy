@@ -1,10 +1,12 @@
 # 샴푸의 요정 · 바이러스 소품
 
-소품 PNG 16장, 액션 원화 2장과 원본 시트 4장이다. `index.html`을 열면 같은 방향의 야구 방망이와 슬라임 폭탄을 나란히 볼 수 있다. 왼쪽과 오른쪽은 화면을 기준으로 정했다.
+소품 PNG 16장, 액션 원화 2장, 방향별 원본 시트 4장과 애니메이션 시트 2장이 들어 있다. `index.html`에서 방망이와 슬라임 폭탄을 돌려 보고 두 가지 효과를 재생할 수 있다. 왼쪽과 오른쪽은 화면을 기준으로 정했다.
 
 - `Bat/`의 방망이는 360 × 744 픽셀이다. 손잡이 중앙을 각 이미지의 가로 중심에 맞췄다.
 - `SlimeBomb/`의 슬라임 폭탄은 480 × 620 픽셀이다. 둥근 몸통 중앙을 각 이미지의 가로 중심에 맞췄다.
 - `FX/Mud.png`는 배트가 바닥에 닿을 때 퍼지는 진흙이고 `FX/Pop.png`는 슬라임 폭탄이 터지는 순간의 섬광이다.
+- `FX/MudSheet.png`와 `FX/PopSheet.png`는 게임에서 쓰는 4열 2행 투명 시트다. 위쪽 왼쪽부터 오른쪽으로 읽고 아래 행으로 이어서 총 8장을 0.53초 동안 재생한다. 미리보기에서 **느리게 보기**를 누르면 4배 느리게 재생하며 슬라이더로 한 장씩 선택할 수 있다.
+- 진흙은 한 칸이 512 × 384픽셀이며 바닥의 기준점은 가로 중앙, 아래에서 48픽셀이다. 파열은 512 × 512픽셀로 칸 중앙에 기준점을 둔다. Unity의 `Resources/VirusFX/Mud.png`와 `Pop.png`가 각각 이 시트와 같다.
 - `VirusActions.mp4`는 Unity에서 촬영한 8초 영상이다. 약 4.3초부터 요정이 보는 바이러스의 모습으로 전환된다. 영상에는 게임에서 쓰는 효과음을 각 동작에 맞춰 넣었다.
 - `Sheets/`의 원화에서 각 방향을 그대로 추출했다. `directions.json`에 원본 좌측 상단을 기준으로 사각형 위치와 크기를 기록했다.
 
@@ -22,6 +24,28 @@
 ## 원화 제작
 
 내장 imagegen으로 제작했다. 배트는 이전 정면과 좌우, 뒷면 시트에서 얼굴을 지우고 몸통과 손잡이를 줄인 다음 그 결과를 대각선 시트의 참고 자료로 썼다. 폭탄 여덟 방향은 이전과 같다. 진흙은 `ShampooFairy/Assets/MVP/Resources/HomeCast/Virus.png`의 선과 음영을, 폭발 효과는 기존 슬라임 폭탄 시트의 색과 별을 참고했다.
+
+두 효과의 기존 원화를 각각 내장 imagegen의 참고 이미지로 사용했다. 각 그림을 확대하거나 축소하지 않고 투명 여백을 맞춰 같은 크기의 칸에 배치했다.
+
+### MudSheet.png
+
+```text
+Use case: style-transfer. Create a production 2D game animation sprite sheet of EIGHT different sequential cel drawings of ONE cartoon mud splat. Use the attached mud splash as the exact character design and color model at peak. Same thick smooth dark aubergine outline, chocolate chestnut brown mud, warm caramel rim lights, deep plum shadows, glossy peach-pink glints, polished clean vector-like cel shading. Juicy, springy, chunky.
+Very wide landscape transparent canvas, about 2.6:1. Arrange precisely FOUR columns by TWO rows, left to right on the top row, then left to right on the bottom row. Each of the eight invisible equal cells contains one complete drawing of JUST the mud. Use a fixed ground baseline 87% down each cell and the same centered contact point every time. Equal clear transparent gutters around EVERY drawing, even flying drops. Vary the silhouettes and size over time.
+Top left: tiny squat compressed mound, about one third cell width. Top second: compact crown shoots upward, short prongs. Top third: taller, steep upward mud jets with big round tips, narrow waist. Top right: exuberant highest hooked splash like the reference, two unequal big curling jets and airborne beads.
+Bottom left: splash breaks outward, fat lobes fly left and right, middle sinks, more detached globs in air. Bottom second: globs descending, low wide sideways splash, ripples. Bottom third: flattened spreading puddle with just two tiny secondary plips hitting the surface and two landing droplets. Bottom right: very thin wide irregular still mud puddle, glossy streak, no airborne drops.
+Distinct animation KEYFRAMES of the same event, progressively rise then fall. No clones, no blur, no symbols, no bat, no people, no text, no numbers, no grid lines, no background, no shadows outside of the art. True transparent alpha PNG, clean bare spaces between all 8 cells, no clipping.
+```
+
+### PopSheet.png
+
+```text
+Use case: style-transfer. Draw an 8-frame animation SPRITE SHEET for a 2D game's magical purple slime POP. Use attached image as the precise style and peak pose reference. Same juicy rounded smoke curls, candy grape purple and glossy hot pink goo, dark aubergine ink outlines, yellow and white sharp sparkle starburst, white glints and crisp cel shading. Playful, punchy and readable.
+One very wide 2:1 transparent canvas with exactly FOUR columns and TWO rows, eight equal invisible square cells. ONE self-contained cel per cell, each precisely centered in its own cell. Same scale and viewpoint across frames. Leave clear transparent gutters between each frame. Absolutely no overlaps. Read left-to-right, top row then bottom row. Draw a DISTINCT pose of the same bursting goo in each cell.
+Top left: tiny white and yellow four-ray ignition spark with two little pink beads, 24% cell width. Top second: compact jagged yellow flash punches through a small purple puff, 54% cell width. Top third: giant sharp white-yellow starburst with hot pink and purple splash like reference. Top right: maximum expansion, large rolling purple cloud, thinner yellow streaks and long glossy pink lobes jet out, 88% width.
+Bottom left: central flash extinguishes, fat purple curls part around a small opening, bright pink drops detach. Bottom second: open wreath of separated smaller purple puffs dispersing outwards with pink globs, fully clear center. Bottom third: puffs vanish leaving widely spaced smaller falling purple and pink beads and two glints, fully clear center. Bottom right: sparse remnant of just a few tiny fizzling droplets and one tiny golden twinkle.
+Distinct changes of shape, size and negative space. No characters or objects, no faces, no lettering, no numbers or borders or grid lines, no shadows, no blur or glow. Genuine transparent alpha background. All eight separate drawings entirely visible within margins.
+```
 
 ### Bat.png
 
