@@ -31,6 +31,8 @@ MonoBehaviour:
   sprayHalfAngle: 36
   cleanRange: 5
   attackRange: 6
+  virusAttackCooldown: 5
+  cleanseBlockSeconds: 20
   sealSeconds: 3
   skillCost: 20
   skillCooldown: 5

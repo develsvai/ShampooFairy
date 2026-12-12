@@ -11,8 +11,8 @@ namespace ShampooFairy.Mvp
         private struct ActorAudio
         {
             public bool Airborne, Alive;
-            public int Hits, Seconds;
-            public float Attack, Skill, Boost;
+            public int Hits, Seconds, Captures;
+            public float Attack, Skill, Boost, CleanseBlock;
             public Portal Channel;
         }
 
@@ -39,8 +39,9 @@ namespace ShampooFairy.Mvp
 
         private float Nearby(Vector3 position, float range, out float pan)
         {
-            var offset = MvpActor.Flat(position - Selected.transform.position);
-            pan = Mathf.Clamp(Vector3.Dot(offset, Selected.transform.right) / 6f, -.78f, .78f);
+            var viewer = Viewer ?? Selected;
+            var offset = MvpActor.Flat(position - viewer.transform.position);
+            pan = Mathf.Clamp(Vector3.Dot(offset, viewer.transform.right) / 6f, -.78f, .78f);
             return Mathf.Clamp01(1 - offset.sqrMagnitude / (range * range));
         }
 
@@ -126,7 +127,8 @@ namespace ShampooFairy.Mvp
             previousActors[i] = new ActorAudio
             {
                 Airborne = airborne, Alive = actor.Alive, Hits = actor.Hits, Skill = actor.SkillRemaining,
-                Attack = actor.AttackRemaining, Boost = actor.BoostRemaining, Channel = actor.Channel, Seconds = seconds
+                CleanseBlock = actor.CleanseBlockedRemaining,
+                Captures = actor.CapturedBugs, Attack = actor.AttackRemaining, Boost = actor.BoostRemaining, Channel = actor.Channel, Seconds = seconds
             };
             if (start) return;
             float pan = 0;
@@ -138,12 +140,14 @@ namespace ShampooFairy.Mvp
                 return;
             }
             if (!actor.Alive) return;
-            if (local && actor.Hits > old.Hits) Sound.Play(Cue.Hurt, .53f);
+            if (local && (actor.Hits > old.Hits || actor.CleanseBlockedRemaining > old.CleanseBlock)) Sound.Play(Cue.Hurt, .53f);
             if (local && actor.BoostRemaining > old.Boost && actor.SkillRemaining <= old.Skill)
                 Sound.Play(Cue.Boost, .26f);
             if (airborne != old.Airborne)
                 Sound.Play(airborne ? Cue.Jump : Cue.Land, gain * (airborne ? .34f : .28f), pan: pan);
-            if (actor.AttackRemaining > old.Attack)
+            if (actor.IsVirus && actor.CapturedBugs != old.Captures)
+                Sound.Play(actor.CapturedBugs == 0 ? Cue.Pickup : Cue.Pop, gain * .54f, pan: pan);
+            if (!actor.IsVirus && actor.AttackRemaining > old.Attack)
                 Sound.Play(Cue.Pop, gain * .54f, pan: pan);
             if (!actor.IsVirus && actor.SkillRemaining > old.Skill)
                 Sound.Play(Casts[actor.Role], gain * .49f, pan: pan);

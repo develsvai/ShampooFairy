@@ -26,8 +26,9 @@ namespace ShampooFairy.Mvp
         {
             public ReplicaPose Pose;
             public bool Airborne, Human;
-            public int Hits, Channel;
-            public float VerticalSpeed, Energy, Slow, Blind, Boost, Respawn, Skill, Attack, ChannelElapsed;
+            public int Hits, Channel, CapturedBugs, Bombs;
+            public float VerticalSpeed, Energy, Slow, Blind, Boost, Respawn, Skill, Attack, CleanseBlock, ChannelElapsed;
+            public float InvulnerableRemaining;
         }
 
         private struct ReplicaPortal
@@ -97,6 +98,13 @@ namespace ShampooFairy.Mvp
                 w.Write(a.RespawnRemaining);
                 w.Write(a.SkillRemaining);
                 w.Write(a.AttackRemaining);
+                w.Write(a.CleanseBlockedRemaining);
+                if (a.IsVirus)
+                {
+                    w.Write((byte)a.CapturedBugs);
+                    w.Write(a.Bombs);
+                    w.Write(a.InvulnerableRemaining);
+                }
                 w.Write((byte)(a.Channel == null ? 0 : Portals.IndexOf(a.Channel) + 1));
                 w.Write(a.ChannelElapsed);
             }
@@ -191,9 +199,16 @@ namespace ShampooFairy.Mvp
                 a.Slow = ReadBounded(r, Settings.statusDuration);
                 a.Blind = ReadBounded(r, Settings.statusDuration);
                 a.Boost = ReadBounded(r, Settings.statusDuration);
-                a.Respawn = ReadBounded(r, Settings.respawnSeconds);
+                a.Respawn = ReadBounded(r, actor.IsVirus ? Settings.respawnSeconds : FairyRespawnSeconds);
                 a.Skill = ReadBounded(r, Settings.skillCooldown);
-                a.Attack = ReadBounded(r, 1f);
+                a.Attack = ReadBounded(r, actor.IsVirus ? Settings.virusAttackCooldown : 1f);
+                a.CleanseBlock = ReadBounded(r, actor.IsVirus ? 0 : Settings.cleanseBlockSeconds);
+                a.CapturedBugs = actor.IsVirus ? r.ReadByte() : 0;
+                a.Bombs = actor.IsVirus ? r.ReadInt32() : 0;
+                a.InvulnerableRemaining = actor.IsVirus
+                    ? ReadBounded(r, a.Respawn > 0 ? 0 : MvpActor.RespawnProtectionSeconds) : 0;
+                if (a.CapturedBugs >= BugsPerBomb || a.Bombs < 0)
+                    throw new InvalidDataException("Invalid virus inventory.");
                 a.Channel = r.ReadByte() - 1;
                 a.ChannelElapsed = ReadBounded(r, actor.IsVirus ? Settings.portalChannelSeconds : Settings.sealSeconds);
                 if (a.Channel < 0) continue;
@@ -275,6 +290,10 @@ namespace ShampooFairy.Mvp
             actor.RespawnRemaining = state.Respawn;
             actor.SkillRemaining = state.Skill;
             actor.AttackRemaining = state.Attack;
+            actor.CleanseBlockedRemaining = state.CleanseBlock;
+            actor.CapturedBugs = state.CapturedBugs;
+            actor.Bombs = state.Bombs;
+            actor.InvulnerableRemaining = state.InvulnerableRemaining;
             actor.Channel = state.Channel < 0 ? null : Portals[state.Channel];
             actor.ChannelElapsed = state.ChannelElapsed;
             if (actor.Channel != null) actor.Channel.ReservedBy = actor;
@@ -348,6 +367,7 @@ namespace ShampooFairy.Mvp
                 for (int i = 0; i < Bugs.Count; i++) bugStates[i].Pose.Move(Bugs[i].Root.transform, t);
             }
             AnimateTransientEffects(dt);
+            AdvanceBombs(dt, false);
             replicaTime += dt;
             foreach (var p in Portals) Art.AnimatePortal(p, replicaTime);
             foreach (var p in Pickups) if (p.Root.activeSelf) Art.AnimatePickup(p, replicaTime);

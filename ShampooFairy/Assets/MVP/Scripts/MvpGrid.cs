@@ -13,6 +13,7 @@ namespace ShampooFairy.Mvp
         public const float CellSize = 1.5f;
         public const int InfectionWidth = Width * 2, InfectionDepth = Depth * 2;
         public const float InfectionCellSize = CellSize / 2;
+        public const int BombRadiusCells = 20;
         private const float CoreRadius = .55f, SpreadRadius = 1.1f;
         public const float HalfWidth = Width * CellSize / 2, HalfDepth = Depth * CellSize / 2;
         public const int ObstacleMask = 1 << 8;
@@ -131,6 +132,26 @@ namespace ShampooFairy.Mvp
             var x = Mathf.FloorToInt((p.x + HalfWidth) / InfectionCellSize);
             var z = Mathf.FloorToInt((p.z + HalfDepth) / InfectionCellSize);
             return x < 0 || z < 0 || x >= InfectionWidth || z >= InfectionDepth ? -1 : z * InfectionWidth + x;
+        }
+
+        // A splash fills the circular footprint once, using the same patches
+        // that a fairy can wash. Buildings and furniture have no scored floor.
+        public void SpreadBomb(Vector3 impact)
+        {
+            int origin = InfectionCell(impact);
+            if (origin < 0) return;
+            int cx = origin % InfectionWidth, cz = origin / InfectionWidth;
+            const int r = BombRadiusCells;
+            for (int z = Mathf.Max(0, cz - r); z <= Mathf.Min(InfectionDepth - 1, cz + r); z++)
+            for (int x = Mathf.Max(0, cx - r); x <= Mathf.Min(InfectionWidth - 1, cx + r); x++)
+            {
+                int dx = x - cx, dz = z - cz;
+                if (dx * dx + dz * dz > r * r) continue;
+                int cell = (z / 2) * Width + x / 2;
+                if (!CanStand(cell)) continue;
+                SetLevel(z * InfectionWidth + x, 2);
+                SetOccupied(cell, true);
+            }
         }
 
         private void SetLevel(int patch, byte value)

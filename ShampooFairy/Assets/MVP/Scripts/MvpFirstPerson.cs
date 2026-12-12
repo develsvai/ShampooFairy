@@ -9,8 +9,12 @@ namespace ShampooFairy.Mvp
     public sealed partial class MvpMatch
     {
         public GameObject Interior;
-        public bool FirstPerson => !Overview && Selected != null;
+        public bool Spectating => Selected != null && !Selected.IsVirus && !Selected.Alive;
+        public MvpActor SpectatorTarget { get; private set; }
+        private MvpActor Viewer => Spectating ? SpectatorTarget : Selected;
+        public bool FirstPerson => Viewer != null && (Spectating || !Overview);
         public bool TargetingBug { get; private set; }
+        public bool TargetingFairy { get; private set; }
         public bool FoamOnScreen => Running && !RoundOver && Selected != null && Selected.Alive && Selected.BlindRemaining > 0;
         private MvpFoam foam;
         public bool Captured => Cursor.lockState == CursorLockMode.Locked;
@@ -123,6 +127,16 @@ namespace ShampooFairy.Mvp
                 SuspendMovement();
                 return false;
             }
+            if (Spectating)
+            {
+                SuspendMovement();
+                if (k != null)
+                {
+                    if (k.aKey.wasPressedThisFrame || k.leftArrowKey.wasPressedThisFrame) CycleSpectator(-1);
+                    if (k.dKey.wasPressedThisFrame || k.rightArrowKey.wasPressedThisFrame) CycleSpectator(1);
+                }
+                return false;
+            }
             if (k != null && solo)
             {
                 if (k.tabKey.wasPressedThisFrame)
@@ -180,18 +194,22 @@ namespace ShampooFairy.Mvp
         {
             bool jump = k != null && k.spaceKey.wasPressedThisFrame;
             bool left = mouse != null && mouse.leftButton.wasPressedThisFrame;
+            bool bomb = Selected.IsVirus && ((mouse != null && mouse.rightButton.wasPressedThisFrame) ||
+                (k != null && k.rKey.wasPressedThisFrame));
             bool sprayHeld = (mouse != null && mouse.rightButton.isPressed) ||
                 (k != null && (k.enterKey.isPressed || k.numpadEnterKey.isPressed));
             bool sprayPressed = (mouse != null && mouse.rightButton.wasPressedThisFrame) ||
                 (k != null && (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame));
-            if (jump || left || sprayHeld || sprayPressed || input != Vector3.zero || (k != null &&
+            if (jump || left || bomb || sprayHeld || sprayPressed || input != Vector3.zero || (k != null &&
                 (k.qKey.isPressed || k.eKey.isPressed || k.fKey.isPressed))) wantsCursorLock = true;
             ReadMouseLook(mouse, dt);
             var cmd = new ManorInput { X = input.x, Z = input.z, Yaw = yaw, Pitch = pitch };
             if (jump) cmd.Keys |= ActionKey.Jump;
             if (left && (Captured || Application.isBatchMode)) cmd.Keys |= ActionKey.Attack;
-            if (sprayHeld) cmd.Keys |= ActionKey.Hold;
-            if (sprayPressed) cmd.Keys |= ActionKey.Press;
+            if (bomb && (Captured || Application.isBatchMode || (k != null && k.rKey.wasPressedThisFrame)))
+                cmd.Keys |= ActionKey.Bomb;
+            if (!Selected.IsVirus && sprayHeld) cmd.Keys |= ActionKey.Hold;
+            if (!Selected.IsVirus && sprayPressed) cmd.Keys |= ActionKey.Press;
             if (k != null && k.qKey.wasPressedThisFrame) cmd.Keys |= ActionKey.Skill;
             if (k != null && k.eKey.wasPressedThisFrame) cmd.Keys |= ActionKey.Open;
             if (k != null && k.fKey.wasPressedThisFrame) cmd.Keys |= ActionKey.Create;
@@ -216,14 +234,41 @@ namespace ShampooFairy.Mvp
                 AimingAtFloor = TraceSpray(ray, out var end);
                 Aim = end;
             }
-            var bug = actor.IsVirus ? null : InSight(actor, ray);
-            if (local) TargetingBug = bug != null;
+            var bug = InSight(actor, ray, out var bugScore);
+            MvpActor fairy = null;
+            if (actor.IsVirus && (local || cmd.Has(ActionKey.Attack)))
+            {
+                fairy = FairyInSight(actor, ray, out var fairyScore);
+                if (fairyScore <= bugScore) bug = null;
+                else fairy = null;
+            }
+            if (local)
+            {
+                TargetingBug = bug != null;
+                TargetingFairy = fairy != null;
+            }
             Pump(actor, cmd.Has(ActionKey.Hold), cmd.Has(ActionKey.Press), ray, dt, predict);
             if (predict || actor.Channeling) return;
+            if (actor.IsVirus && cmd.Has(ActionKey.Bomb)) ThrowBomb(actor, ray);
             if (cmd.Has(ActionKey.Attack))
             {
                 if (bug != null) AttackBug(actor, bug);
-                else if (actor.IsVirus || actor.Role == 3) BeginChannel(actor, ActionPortal(actor));
+                else if (fairy != null) BlockCleanse(actor, fairy);
+                else if (actor.IsVirus)
+                {
+                    // A missed shot near a portal must not start a ten-second channel
+                    // unless the entrance itself is under the reticle. E remains explicit.
+                    var portal = ActionPortal(actor);
+                    if (portal != null)
+                    {
+                        var delta = portal.Position + Vector3.up * .37f - ray.origin;
+                        float along = Vector3.Dot(delta, ray.direction);
+                        if (along > 0 && (delta - ray.direction * along).sqrMagnitude < .4f * .4f &&
+                            Flat(delta).sqrMagnitude <= Settings.portalReach * Settings.portalReach)
+                            BeginChannel(actor, portal);
+                    }
+                }
+                else if (actor.Role == 3) BeginChannel(actor, ActionPortal(actor));
                 else Tell(actor, "감염체에 조준점을 맞추고 클릭하세요");
             }
             if (cmd.Has(ActionKey.Skill)) UseSkill(actor, ray.GetPoint(Settings.skillRange));
@@ -236,12 +281,33 @@ namespace ShampooFairy.Mvp
             actor.transform.position + Vector3.up * (actor.IsVirus ? .53f : .48f),
             actor.transform.rotation * Quaternion.Euler(actor.LookPitch, 0, 0) * Vector3.forward);
 
+        // Use the visible miniature body rather than the full-height movement capsule.
+        private MvpActor FairyInSight(MvpActor virus, Ray ray, out float best)
+        {
+            MvpActor choice = null;
+            best = float.PositiveInfinity;
+            foreach (var fairy in Actors)
+            {
+                if (fairy.IsVirus || !fairy.Alive) continue;
+                var delta = fairy.transform.position + Vector3.up * .30f - ray.origin;
+                float along = Vector3.Dot(delta, ray.direction);
+                if (along <= 0 || delta.sqrMagnitude > Settings.attackRange * Settings.attackRange) continue;
+                float miss = (delta - ray.direction * along).magnitude;
+                float score = miss / (.26f + .075f * along);
+                if (score > 1f || score >= best || !Grid.LineClear(virus.transform.position, fairy.transform.position)
+                    || Physics.Linecast(ray.origin, ray.origin + delta, MvpGrid.ObstacleMask, QueryTriggerInteraction.Ignore)) continue;
+                choice = fairy;
+                best = score;
+            }
+            return choice;
+        }
+
         // Prefer the closest match to the reticle, not the first creature along the ray.
         // A short grace window compensates for the bug moving while the player clicks.
-        private Bug InSight(MvpActor actor, Ray ray)
+        private Bug InSight(MvpActor actor, Ray ray, out float best)
         {
             Bug choice = null;
-            float best = float.PositiveInfinity;
+            best = float.PositiveInfinity;
             foreach (var bug in Bugs)
             {
                 Vector3 delta = bug.Position + Vector3.up * BugCenter - ray.origin;
@@ -263,10 +329,26 @@ namespace ShampooFairy.Mvp
             return choice;
         }
 
+        // Observation never transfers control or changes the local player's aim.
+        private void CycleSpectator(int step)
+        {
+            int index = Actors.IndexOf(SpectatorTarget ?? Selected);
+            SpectatorTarget = null;
+            for (int i = 0; i < Actors.Count; i++)
+            {
+                index = (index + step + Actors.Count) % Actors.Count;
+                var next = Actors[index];
+                if (!next.IsVirus && next.Alive) { SpectatorTarget = next; break; }
+            }
+        }
+
         private void PlaceEyes()
         {
-            var eye = Selected.transform.position + Vector3.up * (Selected.IsVirus ? .53f : .48f);
-            ViewCamera.transform.SetPositionAndRotation(eye, Quaternion.Euler(pitch,yaw,0));
+            var eye = Viewer.transform.position + Vector3.up * (Viewer.IsVirus ? .53f : .48f);
+            var orientation = Spectating
+                ? Viewer.transform.rotation * Quaternion.Euler(Viewer.LookPitch, 0, 0)
+                : Quaternion.Euler(pitch, yaw, 0);
+            ViewCamera.transform.SetPositionAndRotation(eye, orientation);
         }
 
         private void SizeBug(Bug bug)
@@ -280,12 +362,14 @@ namespace ShampooFairy.Mvp
         private Quaternion FaceViewer(Vector3 position)
         {
             if (!FirstPerson) return Quaternion.identity;
-            var away = Flat(position - Selected.transform.position);
+            var away = Flat(position - Viewer.transform.position);
             return away.sqrMagnitude > .001f ? Quaternion.LookRotation(away) : Quaternion.identity;
         }
 
         public void UpdateCamera()
         {
+            if (!Spectating) SpectatorTarget = null;
+            else if (SpectatorTarget == null || !SpectatorTarget.Alive) CycleSpectator(1);
             if (Interior && Interior.activeSelf != FirstPerson) Interior.SetActive(FirstPerson);
             ViewCamera.orthographic = !FirstPerson;
             if (FirstPerson)
@@ -318,7 +402,7 @@ namespace ShampooFairy.Mvp
                     other.Visual.localPosition = FirstPerson ? Vector3.up * (.265f + .023f * Mathf.Sin(Elapsed * 4 + other.Role)) : Vector3.zero;
                 }
                 if (other == Selected || !other.Alive) continue;
-                bool visible = !FirstPerson || (other.transform.position - Selected.transform.position).sqrMagnitude > .06f;
+                bool visible = !FirstPerson || (other.transform.position - Viewer.transform.position).sqrMagnitude > .06f;
                 if (other.Visual.gameObject.activeSelf != visible) other.Visual.gameObject.SetActive(visible);
             }
             foreach (var bug in Bugs) SizeBug(bug);
@@ -331,7 +415,7 @@ namespace ShampooFairy.Mvp
             {
                 portal.Root.transform.localScale = Vector3.one * (FirstPerson ? PortalScale : .8f);
                 // Hide the solid doorway when standing inside it. The floor marker stays visible.
-                bool inside = FirstPerson && Flat(Selected.transform.position - portal.Position).sqrMagnitude < .18f;
+                bool inside = FirstPerson && Flat(Viewer.transform.position - portal.Position).sqrMagnitude < .18f;
                 portal.Entrance.gameObject.SetActive(!portal.Sealed && !inside);
                 portal.Entrance.rotation = FaceViewer(portal.Position);
             }

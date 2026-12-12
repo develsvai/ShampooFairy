@@ -56,6 +56,79 @@ namespace ShampooFairy.Mvp.Editor
             });
         }
 
+        static void CheckCleanseBlock()
+        {
+            var m = match;
+            m.BeginRound(4, 1, 1, 5, 4);
+            m.BotsEnabled = false;
+            var virus = m.Selected;
+            var fairy = m.Actors[0];
+            var grid = m.Grid;
+            var start = Point(32.5f, 11.5f);
+            var goal = start + Vector3.right * 3;
+            var chest = goal + Vector3.up * .30f;
+            virus.Teleport(start);
+            virus.Face(goal);
+            fairy.Teleport(goal);
+            m.Select(virus);
+            Input();
+
+            // Furniture and walls must stop a click even with a target on the reticle.
+            var screen = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            screen.layer = 8;
+            screen.transform.position = start + Vector3.right * 1.5f + Vector3.up * .6f;
+            screen.transform.localScale = new Vector3(.2f, 1.5f, 1.5f);
+            Physics.SyncTransforms();
+            PointAt(chest, 1);
+            Require(!m.TargetingFairy && !fairy.CleanseBlocked, "obstacle protects fairy from virus attack");
+            screen.SetActive(false);
+            Object.Destroy(screen);
+            Input();
+            fairy.Teleport(start + Vector3.right * 7);
+            PointAt(fairy.transform.position + Vector3.up * .30f, 1);
+            Require(!fairy.CleanseBlocked && virus.AttackRemaining == 0, "out of reach does not block or spend cooldown");
+            Input();
+            fairy.Teleport(goal);
+            PointAt(chest, 1);
+            Require(m.TargetingFairy && m.HitMarkerRemaining > 0 && fairy.CleanseBlockedRemaining == 20 &&
+                m.Actors.Skip(1).All(a => !a.CleanseBlocked),
+                $"one targeted fairy blocked for 20 seconds (target={m.TargetingFairy}, time={fairy.CleanseBlockedRemaining}, channel={virus.Channeling}, marker={m.HitMarkerRemaining})");
+            Input();
+            Sim(1);
+            PointAt(chest, 1);
+            Require(fairy.CleanseBlockedRemaining < 20 && virus.SkillRemaining == 0,
+                "repeat click obeys cooldown independently of portal creation");
+            fairy.Face(start);
+            m.Select(fairy);
+            Input();
+            var bug = m.Bugs.Single();
+            bug.Root.transform.position = goal - Vector3.right * 1.5f;
+            PointAt(bug.Position + Vector3.up * .255f, 1);
+            Require(m.RemovedBugs == 1 && fairy.CleanseBlocked && m.UseSkill(fairy, start),
+                "block leaves bug removal and Q available");
+            Input();
+            var floorPoint = start + Vector3.right * .375f + Vector3.forward * .375f;
+            int patch = InfectionCell(floorPoint);
+            grid.Infect(Cell(floorPoint));
+            float energy = fairy.Energy;
+            PointAt(floorPoint + Vector3.up * .07f, 2);
+            Require(!m.Spraying && grid.InfectionLevel[patch] == 2 && fairy.Energy == energy,
+                "blocked mouse spray leaves energy and stain intact");
+            Sim(398);
+            Input();
+            Input(Key.NumpadEnter);
+            Require(fairy.CleanseBlocked && !m.Spraying && fairy.Energy == energy && grid.InfectionLevel[patch] == 2,
+                "keypad Enter still blocked immediately before expiry");
+            Sim(1);
+            Input(Key.NumpadEnter);
+            Require(!fairy.CleanseBlocked && !m.Spraying, "held key never auto-fires at 20 seconds");
+            Input();
+            Input(Key.Enter);
+            Require(m.Spraying && grid.InfectionLevel[patch] == 0 && fairy.Energy < energy,
+                "fresh press after 20 seconds cleans normally");
+            Input();
+        }
+
         static void CheckPump()
         {
             var m = match;

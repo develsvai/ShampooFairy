@@ -25,6 +25,8 @@ namespace ShampooFairy.Mvp
         [Range(0f, 40f)] public float sprayHalfAngle = 36f;
         public float cleanRange = 5f;
         public float attackRange = 6f;
+        [Min(.1f)] public float virusAttackCooldown = 5f;
+        [Min(.1f)] public float cleanseBlockSeconds = 20f;
         public float sealSeconds = 3f;
         public float skillCost = 20f;
         public float skillCooldown = 5f;

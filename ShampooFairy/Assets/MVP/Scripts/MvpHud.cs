@@ -36,15 +36,16 @@ namespace ShampooFairy.Mvp
         private static Rect Brand => new Rect(20, 20, 232, 74);
         private static Rect Score => new Rect(W / 2 - 230, 20, 460, 74);
         private static Rect Map => new Rect(W - 236, 20, 216, 212);
-        private static Rect Player => new Rect(20, H - 118, 276, 98);
+        private static Rect Player(bool isVirus) => isVirus
+            ? new Rect(20, H - 168, 276, 148) : new Rect(20, H - 118, 276, 98);
         private static Rect Controls => new Rect(W / 2 - 364, H - 102, 728, 82);
         private static Rect Options => new Rect(W - 214, H - 75, 194, 55);
 
-        public static bool BlocksWorldInput(Vector2 mouse)
+        public static bool BlocksWorldInput(Vector2 mouse, bool isVirus = false)
         {
             var p = new Vector2(mouse.x / Scale, (Screen.height - mouse.y) / Scale);
             return Brand.Contains(p) || Score.Contains(p) || Map.Contains(p) ||
-                   Player.Contains(p) || Controls.Contains(p) || Options.Contains(p);
+                   Player(isVirus).Contains(p) || Controls.Contains(p) || Options.Contains(p);
         }
 
         private void Awake()
@@ -59,6 +60,7 @@ namespace ShampooFairy.Mvp
         {
             if (font != null) Destroy(font);
             if (terrain != null) Destroy(terrain);
+            if (headingMarker != null) Destroy(headingMarker);
         }
 
         private void OnGUI()
@@ -120,6 +122,11 @@ namespace ShampooFairy.Mvp
             Right(x + 376, 31, 64, 32, $"/ {target * 100:0}%", 16, Soft);
             Meter(x + 145, 68, 295, 10, ratio / target, Lilac);
             if (!match.FoamOnScreen) DrawMap();
+            if (match.Spectating)
+            {
+                DrawSpectator(actor);
+                return;
+            }
             DrawPlayer(actor);
             DrawControls(actor);
             if (match.Overview)
@@ -159,24 +166,57 @@ namespace ShampooFairy.Mvp
             }
         }
 
+        private void DrawSpectator(MvpActor actor)
+        {
+            var target = match.SpectatorTarget;
+            var name = target == null ? "저택 전경" : LanGame ? LanName(target) : target.DisplayName;
+            var alive = 0;
+            foreach (var other in match.Actors) if (other.Alive && !other.IsVirus) alive++;
+            var hint = target == null ? "생존한 요정이 없습니다" :
+                alive == 1 ? "마지막 생존 요정" : "A / D    관전 대상 전환";
+            var r = new Rect(W / 2 - 255, H - 96, 510, 76);
+            Card(r);
+            Label(r.x + 18, r.y + 8, 64, 30, "관전 중", 17, Mint, true);
+            Label(r.x + 84, r.y + 8, 202, 30, name, 18, Color.white, true);
+            Label(r.x + 18, r.y + 39, 268, 26, hint, 15, Soft);
+            Fill(new Rect(r.x + 292, r.y + 14, 1, 48), Slate);
+            Center(r.x + 294, r.y + 9, 216, 25, "오염 폭탄 직격", 15, Lilac);
+            Center(r.x + 294, r.y + 34, 216, 32,
+                $"{Mathf.CeilToInt(actor.RespawnRemaining)}초 후 같은 자리 부활", 18, Gold);
+        }
+
         private void DrawPlayer(MvpActor actor)
         {
             var roleIndex = Role(actor);
             var color = Accent(roleIndex);
-            var x = Player.x + 16;
-            var y = Player.y + 9;
-            Card(Player);
+            var panel = Player(actor.IsVirus);
+            var x = panel.x + 16;
+            var y = panel.y + 9;
+            Card(panel);
             if ((match.FirstPerson || match.FoamOnScreen) && actor.Alive)
             {
-                if (actor.IsVirus) DrawHealth(actor, x + 24, Player.y - 9);
+                if (actor.IsVirus) DrawHealth(actor, x + 24, panel.y - 9);
                 var status = match.FoamOnScreen ? $"거품 {actor.BlindRemaining:0.0}초" :
                     actor.SlowRemaining > 0 ? $"감속 {actor.SlowRemaining:0.0}초" :
                     actor.BoostRemaining > 0 ? $"가속 {actor.BoostRemaining:0.0}초" : null;
                 if (status != null)
                 {
-                    Fill(new Rect(x + 62, Player.y - 33, 100, 26), Panel, 13);
-                    Center(x + 62, Player.y - 33, 100, 26, status, 15, Gold);
+                    float left = x + (actor.CleanseBlocked ? 144 : 62);
+                    Fill(new Rect(left, panel.y - 33, 100, 26), Panel, 13);
+                    Center(left, panel.y - 33, 100, 26, status, 15, Gold);
                 }
+            }
+            if (actor.Invulnerable)
+            {
+                Fill(new Rect(x + 60, panel.y - 37, 136, 31), Panel, 10);
+                Center(x + 60, panel.y - 37, 136, 26, $"복귀 무적  {Mathf.CeilToInt(actor.InvulnerableRemaining)}초", 16, Ice);
+                Meter(x + 70, panel.y - 12, 116, 3, actor.InvulnerableRemaining / MvpActor.RespawnProtectionSeconds, Ice);
+            }
+            if (actor.CleanseBlocked)
+            {
+                Fill(new Rect(x, panel.y - 37, 136, 31), Panel, 10);
+                Center(x, panel.y - 37, 136, 26, $"정화 불가  {Mathf.CeilToInt(actor.CleanseBlockedRemaining)}초", 16, Peach);
+                Meter(x + 10, panel.y - 12, 116, 3, actor.CleanseBlockedRemaining / match.Settings.cleanseBlockSeconds, Peach);
             }
             Label(x, y, 110, 30, Names[roleIndex], 22, color, true);
             Right(x + 110, y, 134, 30, $"에너지  {actor.Energy:0} / 100", 15, Soft);
@@ -190,6 +230,16 @@ namespace ShampooFairy.Mvp
                 actor.Energy < match.Settings.skillCost ? "보급 필요" :
                 actor.IsVirus ? $"{match.PortalCharges}회 남음" : $"소모 {match.Settings.skillCost:0}";
             Right(x + 162, y + 51, 82, 29, state, 15, Soft);
+            if (!actor.IsVirus) return;
+
+            var bombColor = actor.Bombs > 0 ? Lilac : Soft;
+            Fill(new Rect(x, y + 87, 26, 24), bombColor, 7);
+            Center(x, y + 87, 26, 24, "R", 15, Ink);
+            Label(x + 34, y + 84, 118, 29, $"오염 폭탄  {actor.Bombs}개", 16, bombColor, true);
+            Right(x + 152, y + 84, 92, 29, $"포획 {actor.CapturedBugs} / {MvpMatch.BugsPerBomb}", 15, Soft);
+            var step = (244f + 3) / MvpMatch.BugsPerBomb;
+            for (var i = 0; i < MvpMatch.BugsPerBomb; i++)
+                Fill(new Rect(x + i * step, y + 119, step - 3, 8), i < actor.CapturedBugs ? Lilac : Ink, 3);
         }
 
         private void DrawControls(MvpActor actor)
@@ -214,13 +264,15 @@ namespace ShampooFairy.Mvp
                 Key(x + 118, y, "Space", "점프", 64);
                 if (actor.IsVirus)
                 {
-                    Key(x + 238, y, "E", $"포탈 개방 {match.Settings.portalReach:0.#}m");
-                    Key(x + 407, y, "Q / F", "포탈 생성", 55);
+                    var action = match.TargetingBug ? "감염체 포획" : actor.AttackRemaining > 0 ?
+                        $"차단 {actor.AttackRemaining:0.0}초" : "포획 / 차단";
+                    Key(x + 238, y, "좌클릭", action, 58);
+                    Key(x + 407, y, "E", "포탈 개방");
                 }
                 else
                 {
                     Key(x + 238, y, "좌클릭", "제거", 58);
-                    Key(x + 362, y, "우클릭 / Enter", "분사 정화", 108);
+                    Key(x + 362, y, "우클릭 / Enter", actor.CleanseBlocked ? "정화 불가" : "분사 정화", 108);
                 }
                 Key(x + 565, y, "C", "전술 지도");
             }
@@ -233,7 +285,7 @@ namespace ShampooFairy.Mvp
                 "1 샴푸     2 린스     3 비누     4 락스            지도에서도 경기는 계속됩니다" :
                 !actor.IsVirus && actor.Role == 3 ? "Q 직격 제압     E / 좌클릭 포탈 봉쇄     Tab 팀 전환     1~4 요정 전환" :
                 !actor.IsVirus ? $"Q {Skills[actor.Role]}     E 포탈 {match.Settings.portalPauseSeconds:0}초 정지     Tab 팀 전환     1~4 요정 전환" :
-                "마우스 시점     Tab 팀 전환     1 샴푸    2 린스    3 비누    4 락스    Q 스킬", 15, Soft);
+                "우클릭 / R 폭탄 투척     Q / F 포탈 생성     Tab 팀 전환     1~4 요정 전환", 15, Soft);
             Right(x + 574, y + 35, 122, 26, match.BotsEnabled ? "B  봇 작동 중" : "B  봇 정지", 15, match.BotsEnabled ? Mint : Gold);
         }
 
@@ -247,9 +299,10 @@ namespace ShampooFairy.Mvp
         private void DrawWorld(MvpActor actor)
         {
             if (match.FoamOnScreen) return;
+            var viewed = match.Spectating ? match.SpectatorTarget : actor;
             foreach (var p in match.Portals)
             {
-                if (!p.Active && !p.Sealed && p.ReservedBy == null && !actor.IsVirus && actor.Role != 3) continue;
+                if (!p.Active && !p.Sealed && p.ReservedBy == null && !actor.IsVirus && viewed?.Role != 3) continue;
                 if (!Project(p.Position, match.FirstPerson ? match.PortalTop : 2.7f, out var spot)) continue;
                 var paused = p.PauseRemaining > 0 && p.ReservedBy == null && !p.Sealed;
                 var color = p.ReservedBy != null ? Gold : p.Sealed ? Mint : paused ? Ice : p.Active ? Lilac : Gold;
@@ -261,14 +314,23 @@ namespace ShampooFairy.Mvp
             }
             foreach (var other in match.Actors)
             {
-                if (!other.Alive || (match.FirstPerson && other == actor)) continue;
+                if (!other.Alive || (match.FirstPerson && other == viewed)) continue;
                 if (!match.FirstPerson && !other.IsVirus && other != actor) continue;
                 if (!other.Visual.gameObject.activeInHierarchy ||
                     !Project(other.transform.position, match.FirstPerson ? match.ActorTop(other) : 2.4f, out var spot)) continue;
                 if (other.IsVirus)
                 {
-                    DrawHealth(other, spot.x, spot.y);
-                    spot.y -= 11;
+                    if (other.Invulnerable)
+                    {
+                        Fill(new Rect(spot.x - 41, spot.y - 22, 82, 21), Ice, 10);
+                        Center(spot.x - 41, spot.y - 22, 82, 21, $"무적 {Mathf.CeilToInt(other.InvulnerableRemaining)}초", 14, Ink);
+                        spot.y -= 24;
+                    }
+                    else
+                    {
+                        DrawHealth(other, spot.x, spot.y);
+                        spot.y -= 11;
+                    }
                 }
                 var self = other == actor;
                 var name = self ? "나" : LanGame ? LanName(other) : other.DisplayName;
@@ -286,7 +348,7 @@ namespace ShampooFairy.Mvp
             var width = 48f / count;
             Fill(new Rect(x - 26, y - 9, 52, 9), Ink, 4);
             for (int i = 0; i < count; i++)
-                Fill(new Rect(x - 24 + width * i, y - 7, width - 1, 5), i < count - actor.Hits ? Peach : Slate, 2);
+                Fill(new Rect(x - 24 + width * i, y - 7, width - 1, 5), actor.Invulnerable ? Ice : i < count - actor.Hits ? Peach : Slate, 2);
         }
 
         private bool Project(Vector3 world, float height, out Vector2 spot)
@@ -296,7 +358,7 @@ namespace ShampooFairy.Mvp
             var p = camera.WorldToScreenPoint(world + Vector3.up * height);
             spot = new Vector2(p.x / Scale, (Screen.height - p.y) / Scale - 4);
             if (p.z <= camera.nearClipPlane || p.z >= camera.farClipPlane ||
-                spot.x < 40 || spot.x > W - 40 || spot.y < 40 || spot.y > H || BlocksWorldInput(p)) return false;
+                spot.x < 40 || spot.x > W - 40 || spot.y < 40 || spot.y > H || BlocksWorldInput(p, match.Selected.IsVirus)) return false;
 
             // Check the actual body rather than the raised nameplate, which could peek over a wall.
             if (match.FirstPerson)
@@ -304,7 +366,7 @@ namespace ShampooFairy.Mvp
                 var eye = camera.transform.position;
                 if ((body - eye).sqrMagnitude > 18 * 18 ||
                     Vector3.Dot(camera.transform.forward, body - eye) <= camera.nearClipPlane ||
-                    !match.Grid.LineClear(match.Selected.transform.position, world) ||
+                    !match.Grid.LineClear(eye, world) ||
                     Physics.Linecast(eye, body, MvpGrid.ObstacleMask, QueryTriggerInteraction.Ignore)) return false;
                 // Keep floating labels clear of the crosshair and interaction prompt.
                 if (Mathf.Abs(spot.x - W / 2) < 95 && spot.y > H / 2 - 27 && spot.y < H / 2 + 88)
@@ -317,11 +379,11 @@ namespace ShampooFairy.Mvp
         {
             var x = W / 2;
             var y = H / 2;
-            var locked = !actor.IsVirus && match.TargetingBug;
+            var locked = match.TargetingBug || (actor.IsVirus && match.TargetingFairy);
             var empty = !actor.IsVirus && match.PumpNeedsRelease;
             var spraying = !actor.IsVirus && match.Spraying;
             var hint = empty ? "놓고 다시 누르기" : spraying ? null : ActionHint(actor);
-            var color = locked ? Gold : empty ? Peach : spraying ? Mint :
+            var color = locked ? Gold : empty || actor.CleanseBlocked ? Peach : spraying ? Mint :
                 hint == null ? Color.white : actor.IsVirus ? Peach : Mint;
             Disc(x, y, 3.5f, Ink);
             Disc(x, y, 2, color);
@@ -348,7 +410,7 @@ namespace ShampooFairy.Mvp
                 Fill(new Rect(x - 36, y + 23, 72, 10), Ink, 5);
                 Meter(x - 34, y + 25, 68, 6, empty ? 0 : match.PumpFraction, Mint);
             }
-            if (!actor.IsVirus && match.HitMarkerRemaining > 0)
+            if (match.HitMarkerRemaining > 0)
             {
                 DrawHitMarker(x, y);
                 return;
@@ -389,7 +451,9 @@ namespace ShampooFairy.Mvp
 
             float top = y + 43 + 6 * impact;
             Fill(new Rect(x - 70, top, 140, 32), shadow, 16);
-            Center(x - 70, top, 140, 32, suppressed ? "바이러스 제압" : "바이러스 적중", 17, accent);
+            var confirmation = match.Selected.IsVirus ? (suppressed ? "폭탄 직격" : "정화 차단") :
+                suppressed ? "바이러스 제압" : "바이러스 적중";
+            Center(x - 70, top, 140, 32, confirmation, 17, accent);
         }
 
         private static void Tick(float x, float y, float width, float height, Color color)
@@ -402,7 +466,10 @@ namespace ShampooFairy.Mvp
 
         private string ActionHint(MvpActor actor)
         {
-            if (!actor.IsVirus && match.TargetingBug) return "좌클릭 제거";
+            if (match.TargetingBug) return actor.IsVirus ? "좌클릭 감염체 포획" : "좌클릭 제거";
+            if (actor.IsVirus && match.TargetingFairy)
+                return actor.AttackRemaining > 0 ? $"차단 대기 {actor.AttackRemaining:0.0}초" :
+                    $"좌클릭 정화 차단 {match.Settings.cleanseBlockSeconds:0}초";
             var position = MvpActor.Flat(actor.transform.position);
             var settings = match.Settings;
             var closest = actor.Airborne ? null : match.ActionPortal(actor);
@@ -419,6 +486,7 @@ namespace ShampooFairy.Mvp
             if (cell < 0 || match.Grid.InfectionLevel[cell] == 0) return null;
             var target = MvpGrid.InfectionCenter(cell);
             if (Vector3.Distance(position, target) > settings.cleanRange || !match.Grid.LineClear(position, target)) return null;
+            if (actor.CleanseBlocked) return $"정화 불가 {Mathf.CeilToInt(actor.CleanseBlockedRemaining)}초";
             return actor.Energy > 0 ? "우클릭 또는 Enter 유지" : "정화 에너지 부족";
         }
 
@@ -452,7 +520,8 @@ namespace ShampooFairy.Mvp
         private void DrawMap()
         {
             if (terrain == null) BuildMap();
-            var position = match.Selected.transform.position;
+            var viewed = match.Spectating ? match.SpectatorTarget : match.Selected;
+            var position = (viewed ?? match.Selected).transform.position;
             if (lastMapTime > match.Elapsed || match.Elapsed - lastMapTime >= .15f)
             {
                 var current = MvpGrid.Cell(position);
@@ -491,24 +560,73 @@ namespace ShampooFairy.Mvp
             }
             foreach (var bug in match.Bugs) Marker(map, bug.Position, 1.8f, Gold);
             foreach (var a in match.Actors)
-                if (a.Alive) Marker(map, a.transform.position, 3.3f, a.IsVirus ? Peach : Mint);
-            if (match.Selected.Alive)
-            {
-                if (match.FirstPerson)
-                {
-                    var forward = MvpActor.Flat(match.ViewCamera.transform.forward).normalized;
-                    Marker(map, position + forward * 4.7f, 2.5f, Color.white);
-                }
-                Marker(map, match.Selected.transform.position, 6, Ink);
-                Marker(map, match.Selected.transform.position, 4.5f, Color.white);
-            }
+                if (a.Alive && a != viewed) Marker(map, a.transform.position, 3.3f, a.IsVirus ? Peach : Mint);
+            if (match.Spectating) DrawRespawnPoint(MapPoint(map, match.Selected.transform.position));
+            // Rotate every repaint, independently of the terrain's 150 ms refresh.
+            if (viewed != null && viewed.Alive) DrawHeading(MapPoint(map, position), MinimapHeading(match), 32);
             var y = map.yMax + 18;
-            Disc(map.x + 7, y, 4, Color.white);
-            Label(map.x + 17, y - 12, 33, 24, "나", 14, Color.white);
+            var legend = new Vector2(map.x + 7, y);
+            if (match.Spectating) DrawRespawnPoint(legend);
+            else DrawHeading(legend, 0, 22);
+            Label(map.x + 17, y - 12, 33, 24, match.Spectating ? "부활" : "나", 14, match.Spectating ? Gold : Color.white);
             Disc(map.x + 52, y, 4, Mint);
             Label(map.x + 62, y - 12, 44, 24, "요정", 14, Mint);
             Disc(map.x + 117, y, 4, Peach);
             Label(map.x + 127, y - 12, 65, 24, "바이러스", 14, Peach);
+        }
+
+        private static void DrawRespawnPoint(Vector2 point)
+        {
+            Disc(point.x, point.y, 7, Ink);
+            Fill(new Rect(point.x - 5, point.y - 1.5f, 10, 3), Gold);
+            Fill(new Rect(point.x - 1.5f, point.y - 5, 3, 10), Gold);
+        }
+
+        private Texture2D headingMarker;
+
+        public static float MinimapHeading(MvpMatch game)
+        {
+            // The map is north-up (+Z). In overview the camera points at the
+            // house, so keep the selected actor's facing instead of its bearing.
+            var forward = game.FirstPerson || (game.Spectating && game.SpectatorTarget != null)
+                ? game.ViewCamera.transform.forward : game.Selected.transform.forward;
+            return Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg;
+        }
+
+        private void DrawHeading(Vector2 center, float angle, float size)
+        {
+            if (headingMarker == null) headingMarker = BuildHeadingMarker();
+            var before = GUI.matrix;
+            try
+            {
+                GUI.matrix = before * Matrix4x4.TRS(center, Quaternion.Euler(0, 0, angle), Vector3.one);
+                GUI.DrawTexture(new Rect(-size / 2, -size / 2, size, size), headingMarker);
+            }
+            finally { GUI.matrix = before; }
+        }
+
+        // Supersample one outlined arrow. The dark centre pin is the player's
+        // exact position and stays fixed as the arrow turns over the map.
+        private static Texture2D BuildHeadingMarker()
+        {
+            const int size = 128;
+            var marker = new Texture2D(size, size, TextureFormat.RGBA32, true)
+                { name = "Minimap heading", filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp };
+            var colors = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float dx = Mathf.Abs((x + .5f) * .25f - 16);
+                float dy = (y + .5f) * .25f - 16;
+                float side = (dy + dx * 1.95f - 10) * .46f;
+                float notch = (-dy - dx * .5f - 3.5f) * .89f;
+                float edge = Mathf.Max(Mathf.Max(side, notch), Mathf.Max(dx - 7, -dy - 6));
+                if (edge <= 1.65f)
+                    colors[y * size + x] = edge > 0 || dx * dx + dy * dy < 4 ? Ink : Color.white;
+            }
+            marker.SetPixels32(colors);
+            marker.Apply(true, true);
+            return marker;
         }
 
         private static Vector2 MapPoint(Rect map, Vector3 world)
