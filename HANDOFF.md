@@ -1,22 +1,25 @@
 # 샴푸의 요정 개발 인계
 
-## 이어서 할 일
+## 버블 저택 v25 · 2026-12-13
 
-사용자가 요청한 다음 작업은 바깥쪽 `shampoo_fairy/`에서 Git 저장소를 초기화하고 `main`에 첫 커밋을 만드는 것이다. 2026-12-12 인계 시점에는 이 폴더에 Git 저장소가 없었다. 기존 Work 세션에서는 `.git` 생성 권한이 없어 초기화 단계에서 멈췄다.
+작업 브랜치는 `develop_haru2`다. 작업 전에 [저장소 규칙](AGENTS.md)과 현재 브랜치를 확인한다. `.loom/`은 로컬 전용이며 Git에서 추적하지 않는다. Git 초기화와 첫 커밋은 완료됐다.
 
-1. 현재 저장소와 커밋 상태를 먼저 확인한다. 아직 저장소가 없으면 `docs/`와 `ShampooFairy/`가 나란히 있는 폴더에서 `git init -b main`을 실행한다.
-2. 루트의 `.gitignore`, `docs/`, `ShampooFairy/`를 스테이징한다. 씬과 에셋의 `.meta`, `Packages/packages-lock.json`, `ProjectSettings/`가 포함되고 Unity가 생성한 `Library/`, `Temp/`, `Logs/`, `UserSettings/`가 제외됐는지 확인한다.
-3. 첫 커밋을 만들고 현재 브랜치, 커밋 해시, 작업 트리 상태를 사용자에게 알려 준다.
-
-## 프로젝트 위치와 설정
-
-| 항목 | 확인한 값 |
-|---|---|
-| 로컬 작업 폴더 | `~/Desktop/shampoo_fairy/` |
-| 기획서 | [샴푸의 요정 GDD v0.3](shampoo_fairy_GDD_v0.3.md) |
+| 항목 | 위치 또는 설정 |
+| --- | --- |
 | Unity Hub에서 열 폴더 | `ShampooFairy/` |
-| 팀 공통 Unity Editor | `6000.7.0f1` |
-| 시작 씬 | `ShampooFairy/Assets/Scenes/SampleScene.unity` |
+| Unity Editor | `6000.7.0f1` |
+| 게임 씬 | [PortalHouse.unity](ShampooFairy/Assets/Scenes/PortalHouse.unity) |
 | 렌더링 및 입력 | URP `17.7.0`, Input System `6.7.0` |
+| 기획과 조작 | [기획서](docs/shampoo_fairy_GDD_v0.3.md) · [플레이 가이드](docs/mvp.md) |
 
-프로젝트 압축을 풀고 원본 파일 51개를 대조했다. 시작 씬, PC·모바일 렌더러, 입력 액션 연결을 확인했다. 이전 Work 세션의 배치 실행은 패키지 관리자의 로컬 소켓 권한 오류로 첫 임포트 전에 중단됐다. 해당 세션에서는 플레이 모드와 빌드를 검증하지 못했다. 기획서에서 대상 플랫폼과 2D·3D 선택은 아직 논의 중이다.
+## 2D와 3D를 한 경기에서 사용하기
+
+- 요정은 3D 1인칭, 바이러스는 2D로 시작한다. 직접 고른 시점은 기기에 저장된다. **Tab** 또는 **Esc → 내 시점**으로 전환한다. **T**는 혼자 플레이에서 팀 전환, **C**는 전술 지도다.
+- `MvpFirstPerson.cs`와 `MvpLanPlay.cs`는 2D에서 화면 기준, 3D에서 시선 기준으로 이동을 처리한다. `ManorLan.cs`에서 방장이 입력을 받아 판정한다. LAN은 **SFN6**을 사용하므로 방장과 참가자 모두 v25로 맞춘다.
+- `MvpVirusView.cs`, `MvpVirusProps.cs`, `MvpVirusArt.cs`, `MvpVirusEffects.cs`는 Unity 씬의 벽·가구 위치, 스킬 입자·광선·물줄기 접촉점과 경기 상태를 읽어 2D에 표시한다. 2D 전용 그림은 [에셋 출처](docs/third-party-assets.md#사용자-제공-자료)에 기록했다.
+
+## 점검과 빌드
+
+Unity의 **Shampoo Fairy → Dimensions**에서 두 시점을 미리 보고 **Validate Shared World**와 **Validate LAN Dimensions**를 실행한다. 결과는 각각 `ShampooFairy/Logs/Dimensions-validation.txt`와 `ShampooFairy/Logs/LAN-dimensions-validation.txt`에 기록된다.
+
+[검증과 빌드 안내](docs/mvp.md#검증)에 Unity 배치 실행과 별도 프로세스 검사 방법을 정리했다. 일반 게임과 LAN 검사용 앱을 구분한다. 같은 기기의 루프백 검사 후 실제 두 컴퓨터에서도 서로 다른 시점을 선택하고 방 찾기와 참가, 시점 전환 중 이동·공격·정화·포탈 상호작용을 확인한다.

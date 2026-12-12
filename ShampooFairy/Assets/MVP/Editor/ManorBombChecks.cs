@@ -98,7 +98,15 @@ namespace ShampooFairy.Mvp.Editor
             m.UpdateCamera();
             Require(m.SpectatorTarget == m.Actors[2] && m.Selected == fairy, "cycle spectator without changing seat");
             Input(Key.A);
+            Input(Key.T);
             Input(Key.Tab);
+            m.UpdateCamera();
+            Require(m.Playing2D && m.Spectating && m.SpectatorTarget == m.Actors[1],
+                "2D spectator keeps the living teammate and the original seat");
+            Input();
+            Input(Key.Tab);
+            m.UpdateCamera();
+            Require(m.FirstPerson && m.Spectating, "3D spectator view returns without reviving");
             Input(Key.W, 2);
             Input(Key.Q);
             Require(m.SpectatorTarget == m.Actors[1] && m.Selected == fairy && !m.Spraying &&

@@ -41,7 +41,7 @@ namespace ShampooFairy.Mvp
         {
             var viewer = Viewer ?? Selected;
             var offset = MvpActor.Flat(position - viewer.transform.position);
-            pan = Mathf.Clamp(Vector3.Dot(offset, viewer.transform.right) / 6f, -.78f, .78f);
+            pan = Mathf.Clamp((FlatView ? offset.x : Vector3.Dot(offset, viewer.transform.right)) / 6f, -.78f, .78f);
             return Mathf.Clamp01(1 - offset.sqrMagnitude / (range * range));
         }
 

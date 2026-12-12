@@ -77,8 +77,10 @@ namespace ShampooFairy.Mvp
             for (int i = 0; i < voices.Length; i++) voices[i] = Source();
             spray = Source();
             spray.clip = clips[(int)Cue.Spray];
+            spray.volume = 0;
             nearbySpray = Source();
             nearbySpray.clip = spray.clip;
+            nearbySpray.volume = 0;
             music = Source();
             music.priority = 0;
             music.loop = true;
@@ -153,6 +155,7 @@ namespace ShampooFairy.Mvp
             if (!music) return;
             pressing = false;
             sprayGain = 0;
+            spray.volume = 0;
             spray.Stop();
             NearbySpray(0, 0);
             foreach (var source in voices)

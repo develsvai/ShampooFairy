@@ -12,11 +12,15 @@ namespace ShampooFairy.Mvp.Editor
     {
         public static void BuildMac() => BuildDesktopPlayer(BuildTarget.StandaloneOSX);
         public static void BuildLanProbe() => BuildDesktopPlayer(BuildTarget.StandaloneOSX, true);
+        [MenuItem("Shampoo Fairy/Build/Windows LAN Probe")]
+        public static void BuildWindowsProbe() => BuildDesktopPlayer(BuildTarget.StandaloneWindows64, true);
+        [MenuItem("Shampoo Fairy/Build/Windows v25 (2D + 3D)")]
         public static void BuildWindows() => BuildDesktopPlayer(BuildTarget.StandaloneWindows64);
+        public static void BuildWindowsBundle() { BuildWindows(); BuildWindowsProbe(); }
 
         static void BuildDesktopPlayer(BuildTarget platform, bool probe = false)
         {
-            if(!Application.isBatchMode)throw new InvalidOperationException("Batch only");
+            if(EditorApplication.isPlaying)throw new InvalidOperationException("Stop Play Mode before building.");
             bool windows = platform == BuildTarget.StandaloneWindows64;
             if (windows && !BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, platform))
                 throw new InvalidOperationException("Install Windows Build Support (Mono) for this Unity Editor.");
@@ -33,9 +37,9 @@ namespace ShampooFairy.Mvp.Editor
                 PlayerSettings.defaultScreenWidth=1280;
                 PlayerSettings.defaultScreenHeight=800;
                 PlayerSettings.resizableWindow=true;
-                var name = probe ? "Bubble Manor Probe" : "Bubble Manor v24";
+                var name = probe ? "Bubble Manor Probe" : "Bubble Manor v25";
                 PlayerSettings.productName = name;
-                PlayerSettings.SetApplicationIdentifier(target, probe ? "com.shampoofairy.manor.probe" : "com.shampoofairy.manor.v24");
+                PlayerSettings.SetApplicationIdentifier(target, probe ? "com.shampoofairy.manor.probe" : "com.shampoofairy.manor.v25");
                 if (windows && backend != ScriptingImplementation.Mono2x)
                     PlayerSettings.SetScriptingBackend(target, ScriptingImplementation.Mono2x);
                 var output = windows ? $"Builds/{name} Windows x64/{name}.exe" : $"Builds/{name}.app";

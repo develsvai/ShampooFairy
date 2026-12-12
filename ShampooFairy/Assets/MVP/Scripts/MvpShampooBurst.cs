@@ -12,6 +12,8 @@ namespace ShampooFairy.Mvp
         private readonly Vector3[] rays = new Vector3[Count];
         private readonly float[] distances = new float[Count];
         private float age;
+        internal bool Visible => root && root.gameObject.activeSelf;
+        internal System.Collections.Generic.IReadOnlyList<Transform> Drops => drops;
 
         public MvpShampooBurst(Transform parent, MvpVisuals art)
         {
