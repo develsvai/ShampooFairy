@@ -34,7 +34,8 @@ namespace ShampooFairy.Mvp.Editor
                 PlayerSettings.defaultScreenHeight=800;
                 PlayerSettings.resizableWindow=true;
                 var name = probe ? "Bubble Manor Probe" : "Bubble Manor v21";
-                PlayerSettings.productName = name;
+                // Keep the release filename separate from the game's display title.
+                if (probe) PlayerSettings.productName = name;
                 PlayerSettings.SetApplicationIdentifier(target, probe ? "com.shampoofairy.manor.probe" : "com.shampoofairy.manor.v21");
                 if (windows && backend != ScriptingImplementation.Mono2x)
                     PlayerSettings.SetScriptingBackend(target, ScriptingImplementation.Mono2x);
@@ -54,6 +55,18 @@ namespace ShampooFairy.Mvp.Editor
                 // cannot bind the bundle identifier or permission text when signing.
                 if (xml.DocumentType != null) xml.RemoveChild(xml.DocumentType);
                 var dict = xml.SelectSingleNode("/plist/dict");
+                // Keep the Korean bundle title. macOS codesign can crash resolving
+                // a Hangul executable path when signing the updated Info.plist.
+                var executable = dict.SelectSingleNode("key[.='CFBundleExecutable']/following-sibling::string[1]");
+                if (executable.InnerText != name)
+                {
+                    var binaries = Path.Combine(output, "Contents", "MacOS");
+                    var source = Path.Combine(binaries, executable.InnerText);
+                    var destination = Path.Combine(binaries, name);
+                    if (File.Exists(destination)) File.Replace(source, destination, null);
+                    else File.Move(source, destination);
+                    executable.InnerText = name;
+                }
                 var usage = dict.SelectSingleNode("key[.='NSLocalNetworkUsageDescription']/following-sibling::string[1]");
                 if (usage == null)
                 {
