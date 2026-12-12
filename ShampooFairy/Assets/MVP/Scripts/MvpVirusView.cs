@@ -13,12 +13,37 @@ namespace ShampooFairy.Mvp
         private readonly List<FlatEntity> virusEntities = new();
         private readonly List<Rect> virusWalls = new();
         private readonly List<Rect> flatLabels = new();
+        private readonly Dictionary<MvpActor, MvpFlatAnimation> flatAnimations = new();
+        private MvpActor animationRoundOwner;
         private float virusZoom;
         private MvpActor FlatViewer => match.Spectating ? match.SpectatorTarget : match.Selected;
         private bool FlatOverview => FlatViewer == null || (match.Overview && !match.Spectating);
         private Vector3 virusCenter;
         private static readonly Color Void2D = new Color32(25, 20, 31, 255);
         private static readonly Color Wood2D = new Color32(231, 164, 89, 255);
+
+        private void LateUpdate()
+        {
+            if (match == null || match.Actors.Count == 0) return;
+            bool playing = match.Running && !match.RoundOver && (!match.MenuOpen || LanGame);
+            foreach (var actor in match.Actors)
+                FlatAnimation(actor).Sample(actor.transform.position, playing && actor.Alive ? Time.deltaTime : 0f);
+        }
+
+        // A host correction is not a step. Measure only the movement predicted after it.
+        internal void RebaseFlatAnimation(MvpActor actor) => FlatAnimation(actor).Sample(actor.transform.position, 0f);
+
+        private MvpFlatAnimation FlatAnimation(MvpActor actor)
+        {
+            if (animationRoundOwner != match.Actors[0])
+            {
+                flatAnimations.Clear();
+                animationRoundOwner = match.Actors[0];
+            }
+            if (!flatAnimations.TryGetValue(actor, out var animation))
+                flatAnimations[actor] = animation = new MvpFlatAnimation(actor.transform.position, actor.transform.eulerAngles.y);
+            return animation;
+        }
 
         private struct FlatProp
         {
@@ -187,7 +212,7 @@ namespace ShampooFairy.Mvp
             virusEntities.Sort((a, b) => a.Depth.CompareTo(b.Depth));
             foreach (var entity in virusEntities) DrawVirusEntity(entity);
             DrawVirusEffects();
-            if (!FlatOverview && !match.FoamOnScreen && !match.MenuOpen && !match.RoundOver && match.Selected.Alive)
+            if (!FlatOverview && !match.Spectating && !match.FoamOnScreen && !match.MenuOpen && !match.RoundOver && match.Selected.Alive)
             {
                 var pointer = Event.current.mousePosition;
                 var screen = new Vector2(pointer.x * Scale, Screen.height - pointer.y * Scale);
@@ -265,14 +290,19 @@ namespace ShampooFairy.Mvp
             DrawVirusActorStatus(actor, spot);
             if (!actor.Alive) return;
             float s = Mathf.Max(FlatOverview ? 12 : 0, virusZoom * (actor.IsVirus ? 1.6f : 1.4f));
-            var rect = new Rect(spot.x - s / 2, spot.y - s * .88f - actor.transform.position.y * virusZoom, s, s);
+            var animation = FlatAnimation(actor);
+            float frequency = animation.Moving ? (actor.IsVirus ? 10f : 13f) : 3.8f;
+            float wave = Mathf.Sin(animation.Phase * frequency);
+            float artSize = actor.IsVirus ? 55.9f : 45f;
+            float bob = wave * (animation.Moving ? (actor.IsVirus ? 1.7f : 2.5f) : 1.2f) * s / artSize;
+            float hover = (actor.IsVirus ? 2f : 7f) * s / artSize;
+            float stretch = wave * (animation.Moving ? .035f : .014f);
+            float spriteWidth = s * (1 + stretch), spriteHeight = s * (1 - stretch);
+            var rect = new Rect(spot.x - spriteWidth / 2,
+                spot.y - hover + bob - spriteHeight * .88f - actor.transform.position.y * virusZoom, spriteWidth, spriteHeight);
             if (!OnScreen(rect)) return;
-            Disc(spot.x, spot.y, s * .23f, new Color(.14f, .08f, .19f, .3f));
-            if (actor == FlatViewer) { Disc(spot.x, spot.y, s * .27f, Gold); Disc(spot.x, spot.y, s * .20f, Void2D); }
-            int row = Mathf.RoundToInt(actor.transform.eulerAngles.y / 45f) % 8;
-            int phase = Mathf.FloorToInt(match.Elapsed * 7) % 4;
-            int frame = phase == 3 ? 1 : phase;
-            DrawCrop(rect, VirusArt(actor.IsVirus ? "phantom" : "fairy"), new Rect(frame * 128, row * 128, 128, 128));
+            DrawCrop(rect, VirusArt(actor.IsVirus ? "phantom" : "fairy"),
+                new Rect(animation.Frame(actor.IsVirus) * 128, animation.Direction * 128, 128, 128));
             if (!FlatOverview)
             {
                 var name = actor == match.Selected ? "나 · " + actor.DisplayName :

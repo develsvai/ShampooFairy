@@ -15,7 +15,7 @@ namespace ShampooFairy.Mvp
             Join, Rejected, Lobby, Prefer, Start, Input, State, Bot, Notice, Effect, Heartbeat, Hit, Bubble
         }
 
-        private const uint Protocol = 0x374E4653; // SFN7: all peers must share the v26 furniture and navigation grid.
+        private const uint Protocol = 0x394E4653; // SFN9: shared v26 furniture grid and host-owned incapacitation.
         private readonly MvpMatch match;
         private ManorWire wire;
         private readonly Dictionary<int, double> heard = new();
@@ -110,7 +110,7 @@ namespace ShampooFairy.Mvp
             heard[0] = Now;
         }
 
-        public void Solo()
+        public void Solo(int startRole = 0)
         {
             if (Stage != LanStage.Home) return;
             wire.Dispose();
@@ -118,7 +118,7 @@ namespace ShampooFairy.Mvp
             match.Practice = false;
             match.BotsEnabled = true;
             match.Seed = 24;
-            match.BeginRound(4, 1, 3, 5, 0);
+            match.BeginRound(4, 1, 3, 5, startRole);
         }
 
         public void Leave() => GoHome("");

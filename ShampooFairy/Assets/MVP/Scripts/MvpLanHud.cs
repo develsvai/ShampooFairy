@@ -11,6 +11,7 @@ namespace ShampooFairy.Mvp
         private string PlayerName => string.IsNullOrWhiteSpace(nickname) ? guestName : nickname.Trim();
         private GUIStyle inputStyle;
         private int roomPage;
+        private bool choosingSoloRole;
         private float copiedUntil, addressHintUntil;
         private LanStage? lastStage;
 
@@ -61,9 +62,30 @@ namespace ShampooFairy.Mvp
             return result.Replace("\n", "").Replace("\r", "");
         }
 
+        private void DrawSoloSetup()
+        {
+            var x = W / 2 - 290;
+            var y = H / 2 - 110;
+            Card(new Rect(x - 30, y - 26, 640, 272));
+            Label(x, y, 580, 40, "혼자 플레이  /  시작 역할", 26, Color.white, true);
+            Label(x, y + 44, 580, 28, "경기가 끝날 때까지 선택한 역할로 플레이합니다.", 16, Soft);
+            DrawRoleChoices(x, y + 88);
+            if (Button(new Rect(x, y + 166, 185, 54), "돌아가기", false)) choosingSoloRole = false;
+            if (Button(new Rect(x + 199, y + 166, 381, 54), "경기 시작", true))
+            {
+                choosingSoloRole = false;
+                Lan.Solo(role);
+            }
+        }
+
         private void DrawHome()
         {
             Dim();
+            if (choosingSoloRole)
+            {
+                DrawSoloSetup();
+                return;
+            }
             var x = W / 2 - 480;
             var y = H / 2 - 314;
             Card(new Rect(x, y, 960, 628));
@@ -72,7 +94,13 @@ namespace ShampooFairy.Mvp
             Label(x + 103, y + 64, 236, 27, "버블 저택    /    LAN 대전", 16, Mint, true);
             Label(x + 356, y + 34, 74, 48, "닉네임", 17, Soft, true);
             nickname = Field(new Rect(x + 426, y + 34, 284, 48), "nickname", nickname, guestName, 12);
-            if (Button(new Rect(x + 734, y + 34, 198, 48), "혼자 플레이", false)) { Lan.Solo(); return; }
+            if (Button(new Rect(x + 734, y + 34, 198, 48), "혼자 플레이", false))
+            {
+                GUI.FocusControl(null);
+                role = 0;
+                choosingSoloRole = true;
+                return;
+            }
 
             Fill(new Rect(x + 28, y + 112, 344, 390), new Color32(32, 57, 71, 255), 17);
             var left = x + 52;

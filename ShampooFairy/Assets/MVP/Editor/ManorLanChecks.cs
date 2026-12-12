@@ -133,8 +133,40 @@ namespace ShampooFairy.Mvp.Editor
                 }
                 Frame();
                 Wait(() => peer.Elapsed > 0, "initial snapshot");
+                var owner = peer.Selected;
+                var hostOwner = match.Selected;
+                var hostPosition = hostOwner.transform.position;
+                virus.KnockOut(2f); hostOwner.KnockOut(2f);
+                Frame(); match.UpdateCamera(); peer.UpdateCamera();
+                Require(peer.Spectating && match.Spectating && peer.SpectatorTarget == null &&
+                    match.SpectatorTarget != null, "host stun drives guest virus overview and host fairy teammate spectating");
+                Require(peer.ReadLanInput(.05f).Keys == 0, "stunned client sends no gameplay actions");
+                client.Prefer(0); host.Prefer(4);
+                Require(peer.Selected == owner && match.Selected == hostOwner && Remote().Role == 4,
+                    "mid-round role requests cannot reassign either player");
+                int queued = Remote().Sequence;
+                client.Step(.05f, new ManorInput { Keys = ActionKey.Create });
+                Wait(() => Remote().Sequence > queued, "queued action before spectating");
+                float spectatorTime = match.Elapsed;
+                for (int i = 0; i < 16; i++)
+                    Frame(new ManorInput { X = 1, Keys = ActionKey.Jump | ActionKey.Create },
+                          new ManorInput { Z = 1, Keys = ActionKey.Skill | ActionKey.Press });
+                Require(MvpActor.Flat(virus.transform.position - start).magnitude < .001f && hostOwner.transform.position == hostPosition &&
+                    !virus.Airborne && !virus.Channeling && !hostOwner.Pump.Spraying && hostOwner.SkillRemaining == 0 &&
+                    match.Portals.Count == 2 && Remote().Pending.Count == 0,
+                    "host stun blocks host and guest actions and clears pending actions over TCP");
+                Require(peer.Elapsed == match.Elapsed && match.Elapsed > spectatorTime &&
+                    peer.Selected == owner && match.Selected == hostOwner && host.Humans == 2,
+                    "LAN spectator keeps seat, role, connection and advancing shared clock");
+                peer.SetView2D(true, false); match.SetView2D(false, false);
+                Require(peer.Playing2D && match.FirstPerson, "LAN spectator supports independent 2D and 3D views");
+                for (int i = 0; i < 25; i++) Frame();
+                match.UpdateCamera(); peer.UpdateCamera();
+                Require(!peer.Spectating && !match.Spectating && peer.Selected == owner && match.Selected == hostOwner,
+                    "both spectators return to their original actors");
                 match.SetView2D(false, false);
                 peer.SetView2D(true, false);
+                virus.Teleport(start); Frame();
                 float began = match.Elapsed;
                 for (int i = 0; i < 4; i++) Frame(new ManorInput { Z = 1, Yaw = 90, Keys = ActionKey.ScreenAxes });
                 Require(virus.transform.position.z > start.z + 1 && Mathf.Abs(virus.transform.position.x - start.x) < .02f &&
@@ -558,6 +590,13 @@ namespace ShampooFairy.Mvp.Editor
                 host.Leave();
                 Wait(() => games.All(g => g.Lan.Stage == LanStage.Home), "host quits");
                 Require(client.Status.Length > 0, "host quit returns remaining guests home");
+                for (var role = 0; role <= 4; role++)
+                {
+                    host.Solo(role);
+                    Require(host.Stage == LanStage.Solo && match.Running && !match.MenuOpen &&
+                        (match.Selected.IsVirus ? 4 : match.Selected.Role) == role, "solo starts in chosen role " + role);
+                    host.Leave();
+                }
                 Results.AppendLine("MVP_LAN_OK");
             }
             finally

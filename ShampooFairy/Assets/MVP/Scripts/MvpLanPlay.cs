@@ -59,6 +59,7 @@ namespace ShampooFairy.Mvp
 
         internal void NetworkMenu()
         {
+            ResetSpectator();
             StopPump();
             foreach (var actor in Actors)
             {
@@ -147,6 +148,7 @@ namespace ShampooFairy.Mvp
                 }
             }
             Selected.CorrectMotion(position, verticalSpeed, airborne);
+            if (TryGetComponent<MvpHud>(out var hud)) hud.RebaseFlatAnimation(Selected);
         }
 
         // Acknowledgements precede authoritative movement. A delayed pre-jump sample

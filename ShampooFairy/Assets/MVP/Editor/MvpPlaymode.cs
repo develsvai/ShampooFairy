@@ -197,11 +197,12 @@ namespace ShampooFairy.Mvp.Editor
             Require(Mathf.Abs(Vector3.Angle(MvpActor.Flat(aim), MvpActor.Flat(camera.forward))-3.25f)<.02f,
                 "normal mouse response resumes at the configured sensitivity");
             Input(Key.T);
-            Require(m.Selected.IsVirus,"T switches team");
+            Require(m.Selected==actor,"T cannot switch team during the round");
+            m.Select(m.Actors.First(a => a.IsVirus));
             Input(Key.Enter);
             Require(m.Selected.IsVirus && !m.Spraying,"Enter neither changes teams nor sprays as a virus");
-            Input(Key.T);
-            Require(m.Selected==actor,"T restores last fairy");
+            m.Select(actor);
+            Require(m.Selected==actor,"editor fixture restores fairy");
             Input(Key.C);
             Require(m.Overview && !m.FirstPerson,"C overview");
             m.UpdateCamera();
@@ -286,13 +287,13 @@ namespace ShampooFairy.Mvp.Editor
                 "re-press after landing jumps again and WASD works in the air");
             for(int i=0; i<11; i++){ Input(i==4 ? Key.Space : Key.None); Sim(1); }
             Require(!fairy.Airborne, "pressing again in midair does not double jump");
-            Input(Key.T);
-            var virus=m.Selected;
+            var virus=m.Actors.First(a => a.IsVirus);
+            m.Select(virus);
             Input(Key.Space);
             Sim(1);
             Require(virus.IsVirus && virus.Airborne && Mathf.Abs(camera.position.y-virus.transform.position.y-.53f)<.005f,
                 "virus has the same Space jump and its own eye height");
-            Input(Key.T);
+            m.Select(fairy);
             Sim(15);
             Require(!virus.Airborne && m.Selected==fairy,"switched actor lands with bots disabled");
             Input(Key.C);

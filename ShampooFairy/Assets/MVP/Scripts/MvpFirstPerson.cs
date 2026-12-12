@@ -9,9 +9,6 @@ namespace ShampooFairy.Mvp
     public sealed partial class MvpMatch
     {
         public GameObject Interior;
-        public bool Spectating => Selected != null && !Selected.IsVirus && !Selected.Alive;
-        public MvpActor SpectatorTarget { get; private set; }
-        private MvpActor Viewer => Spectating ? SpectatorTarget : Selected;
         private int viewMode = -1;
         public bool FlatView => viewMode < 0 ? Selected != null && Selected.IsVirus : viewMode == 1;
         public bool Playing2D => FlatView && !Overview;
@@ -37,7 +34,8 @@ namespace ShampooFairy.Mvp
         public float ActorTop(MvpActor actor) => actor.IsVirus ? .74f : .55f;
         public float PortalTop => .76f;
         private const float PortalScale = .29f;
-        private float CreatureScale => !Overview ? .50f : 2.1f;
+        private bool CameraOverview => Overview || (Spectating && SpectatorTarget == null);
+        private float CreatureScale => CameraOverview ? 2.1f : .50f;
         private const float BugScale = .90f;
         private const float BugCenter = .255f;
         private float yaw, pitch;
@@ -143,22 +141,10 @@ namespace ShampooFairy.Mvp
                 return false;
             }
             if (k != null && k.tabKey.wasPressedThisFrame) SetView2D(!FlatView);
-            if (Spectating)
-            {
-                SuspendMovement();
-                if (k != null)
-                {
-                    if (k.aKey.wasPressedThisFrame || k.leftArrowKey.wasPressedThisFrame) CycleSpectator(-1);
-                    if (k.dKey.wasPressedThisFrame || k.rightArrowKey.wasPressedThisFrame) CycleSpectator(1);
-                }
-                return false;
-            }
+            UpdateSpectator();
+            if (ReadSpectatorInput(k)) return false;
             if (k != null && solo)
             {
-                if (k.tKey.wasPressedThisFrame)
-                    Select(Selected.IsVirus ? lastFairy : lastVirus);
-                for (var i = 0; i < 4; i++)
-                    if (k[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) Select(Actors[i]);
                 if (k.bKey.wasPressedThisFrame)
                 {
                     BotsEnabled = !BotsEnabled;
@@ -349,19 +335,6 @@ namespace ShampooFairy.Mvp
             return choice;
         }
 
-        // Observation never transfers control or changes the local player's aim.
-        private void CycleSpectator(int step)
-        {
-            int index = Actors.IndexOf(SpectatorTarget ?? Selected);
-            SpectatorTarget = null;
-            for (int i = 0; i < Actors.Count; i++)
-            {
-                index = (index + step + Actors.Count) % Actors.Count;
-                var next = Actors[index];
-                if (!next.IsVirus && next.Alive) { SpectatorTarget = next; break; }
-            }
-        }
-
         private void PlaceEyes()
         {
             var eye = Viewer.transform.position + Vector3.up * (Viewer.IsVirus ? .53f : .48f);
@@ -401,11 +374,11 @@ namespace ShampooFairy.Mvp
 
         public void UpdateCamera()
         {
-            if (!Spectating) SpectatorTarget = null;
-            else if (SpectatorTarget == null || !SpectatorTarget.Alive) CycleSpectator(1);
+            UpdateSpectator();
             worldCullingMask ??= ViewCamera.cullingMask;
             ViewCamera.cullingMask = FlatView ? 0 : worldCullingMask.Value;
-            if (Interior && Interior.activeSelf != !Overview) Interior.SetActive(!Overview);
+            // The overhead spectator fallback needs the same open roof as the tactical map.
+            if (Interior && Interior.activeSelf != !CameraOverview) Interior.SetActive(!CameraOverview);
             ViewCamera.orthographic = !FirstPerson;
             if (FirstPerson)
             {
