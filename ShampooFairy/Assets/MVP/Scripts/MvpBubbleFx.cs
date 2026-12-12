@@ -15,6 +15,8 @@ namespace ShampooFairy.Mvp
         private readonly TrailRenderer trail;
         private readonly LineRenderer ripple, wave;
         private float elapsed;
+        internal Vector3 Position => root.position;
+        internal float WaveSize => wave.enabled ? wave.transform.localScale.x : 0;
 
         public MvpBubbleFx(Transform parent, MvpVisuals art)
         {

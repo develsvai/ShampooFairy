@@ -34,17 +34,22 @@ namespace ShampooFairy.Mvp
         private static float W => Screen.width / Scale;
         private static float H => Screen.height / Scale;
         private static Rect Brand => new Rect(20, 20, 232, 74);
+        private static Rect FlatBadge => new Rect(20, 104, 232, 55);
         private static Rect Score => new Rect(W / 2 - 230, 20, 460, 74);
         private static Rect Map => new Rect(W - 236, 20, 216, 212);
         private static Rect Player(bool isVirus) => isVirus
             ? new Rect(20, H - 168, 276, 148) : new Rect(20, H - 118, 276, 98);
         private static Rect Controls => new Rect(W / 2 - 364, H - 102, 728, 82);
         private static Rect Options => new Rect(W - 214, H - 75, 194, 55);
+        internal const float FlatZoom = 37;
+        internal static Vector3 FlatPointerWorld(Vector2 mouse, Vector3 center) => new Vector3(
+            center.x + (mouse.x / Scale - W / 2) / FlatZoom, 0,
+            center.z + (mouse.y / Scale - H / 2) / FlatZoom);
 
-        public static bool BlocksWorldInput(Vector2 mouse, bool isVirus = false)
+        public static bool BlocksWorldInput(Vector2 mouse, bool isVirus = false, bool flat = true)
         {
             var p = new Vector2(mouse.x / Scale, (Screen.height - mouse.y) / Scale);
-            return Brand.Contains(p) || Score.Contains(p) || Map.Contains(p) ||
+            return Brand.Contains(p) || Score.Contains(p) || Map.Contains(p) || (flat && FlatBadge.Contains(p)) ||
                    Player(isVirus).Contains(p) || Controls.Contains(p) || Options.Contains(p);
         }
 
@@ -61,6 +66,7 @@ namespace ShampooFairy.Mvp
             if (font != null) Destroy(font);
             if (terrain != null) Destroy(terrain);
             if (headingMarker != null) Destroy(headingMarker);
+            if (virusFloor != null) Destroy(virusFloor);
         }
 
         private void OnGUI()
@@ -71,6 +77,8 @@ namespace ShampooFairy.Mvp
             GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1));
             try
             {
+                if (match.Running && match.FlatView && (Lan == null || LanGame || Lan.Stage == LanStage.Solo))
+                    DrawVirusDimension();
                 if (match.Lan != null && DrawLan()) return;
                 if (match.Grid == null || match.Settings == null) return;
                 var settings = match.MenuOpen || !match.Running;
@@ -133,7 +141,7 @@ namespace ShampooFairy.Mvp
             {
                 var r = new Rect(W / 2 - 157, 106, 314, 34);
                 Fill(r, Panel, 17);
-                Center(r.x, r.y, r.width, r.height, "전술 지도   ·   C 키로 1인칭 복귀", 16, Mint);
+                Center(r.x, r.y, r.width, r.height, match.FlatView ? "전술 지도   ·   C 키로 2D 복귀" : "전술 지도   ·   C 키로 1인칭 복귀", 16, Mint);
             }
             else if (match.FirstPerson && !match.Captured && actor.Alive && !actor.Channeling)
             {
@@ -193,7 +201,7 @@ namespace ShampooFairy.Mvp
             var x = panel.x + 16;
             var y = panel.y + 9;
             Card(panel);
-            if ((match.FirstPerson || match.FoamOnScreen) && actor.Alive)
+            if ((match.FirstPerson || match.FlatView || match.FoamOnScreen) && actor.Alive)
             {
                 if (actor.IsVirus) DrawHealth(actor, x + 24, panel.y - 9);
                 var status = match.FoamOnScreen ? $"거품 {actor.BlindRemaining:0.0}초" :
@@ -242,6 +250,15 @@ namespace ShampooFairy.Mvp
                 Fill(new Rect(x + i * step, y + 119, step - 3, 8), i < actor.CapturedBugs ? Lilac : Ink, 3);
         }
 
+        private string ViewControls(MvpActor actor)
+        {
+            var action = match.Overview ? "경기 진행 중" :
+                actor.IsVirus ? "우클릭 / R 폭탄 투척  ·  Q / F 포탈 생성" :
+                actor.Role == 3 ? "Q 직격 제압  ·  E / 좌클릭 포탈 봉쇄" :
+                $"Q {Skills[actor.Role]}  ·  E 포탈 {match.Settings.portalPauseSeconds:0}초 정지";
+            return $"Tab {(match.FlatView ? "2D → 3D" : "3D → 2D")}  ·  {action}";
+        }
+
         private void DrawControls(MvpActor actor)
         {
             var x = Controls.x + 16;
@@ -249,8 +266,8 @@ namespace ShampooFairy.Mvp
             Card(Controls);
             if (match.Overview)
             {
-                Key(x, y, "C", "1인칭 복귀");
-                if (!LanGame) Key(x + 152, y, "Tab", "팀 전환", 48);
+                Key(x, y, "C", match.FlatView ? "2D 복귀" : "1인칭 복귀");
+                if (!LanGame) Key(x + 152, y, "T", "팀 전환", 48);
                 else Label(x + 152, y, 168, 28, "실시간 대전", 16, Mint, true);
                 Label(x + 330, y, 366, 28, "지도에서는 이동과 스킬을 사용할 수 없어요.", 16, Soft);
             }
@@ -281,11 +298,7 @@ namespace ShampooFairy.Mvp
                 DrawLanControls(actor, x, y + 35);
                 return;
             }
-            Label(x, y + 35, 570, 26, match.Overview ?
-                "1 샴푸     2 린스     3 비누     4 락스            지도에서도 경기는 계속됩니다" :
-                !actor.IsVirus && actor.Role == 3 ? "Q 직격 제압     E / 좌클릭 포탈 봉쇄     Tab 팀 전환     1~4 요정 전환" :
-                !actor.IsVirus ? $"Q {Skills[actor.Role]}     E 포탈 {match.Settings.portalPauseSeconds:0}초 정지     Tab 팀 전환     1~4 요정 전환" :
-                "우클릭 / R 폭탄 투척     Q / F 포탈 생성     Tab 팀 전환     1~4 요정 전환", 15, Soft);
+            Label(x, y + 35, 570, 26, $"{ViewControls(actor)}    T 팀 전환    1~4 요정", 15, Soft);
             Right(x + 574, y + 35, 122, 26, match.BotsEnabled ? "B  봇 작동 중" : "B  봇 정지", 15, match.BotsEnabled ? Mint : Gold);
         }
 
@@ -298,6 +311,7 @@ namespace ShampooFairy.Mvp
 
         private void DrawWorld(MvpActor actor)
         {
+            if (match.FlatView) return;
             if (match.FoamOnScreen) return;
             var viewed = match.Spectating ? match.SpectatorTarget : actor;
             foreach (var p in match.Portals)
@@ -339,7 +353,7 @@ namespace ShampooFairy.Mvp
                 Fill(new Rect(spot.x - width / 2, spot.y - 22, width, 22), self ? Color.white : Panel, 11);
                 Center(spot.x - width / 2, spot.y - 22, width, 22, name, 14, color);
             }
-            if (match.FirstPerson && actor.Alive && !actor.Channeling) DrawReticle(actor);
+            if (match.FirstPerson && actor.Alive && !actor.Channeling) DrawReticle(actor, W / 2, H / 2);
         }
 
         private void DrawHealth(MvpActor actor, float x, float y)
@@ -358,7 +372,7 @@ namespace ShampooFairy.Mvp
             var p = camera.WorldToScreenPoint(world + Vector3.up * height);
             spot = new Vector2(p.x / Scale, (Screen.height - p.y) / Scale - 4);
             if (p.z <= camera.nearClipPlane || p.z >= camera.farClipPlane ||
-                spot.x < 40 || spot.x > W - 40 || spot.y < 40 || spot.y > H || BlocksWorldInput(p, match.Selected.IsVirus)) return false;
+                spot.x < 40 || spot.x > W - 40 || spot.y < 40 || spot.y > H || BlocksWorldInput(p, match.Selected.IsVirus, false)) return false;
 
             // Check the actual body rather than the raised nameplate, which could peek over a wall.
             if (match.FirstPerson)
@@ -375,10 +389,8 @@ namespace ShampooFairy.Mvp
             return true;
         }
 
-        private void DrawReticle(MvpActor actor)
+        private void DrawReticle(MvpActor actor, float x, float y)
         {
-            var x = W / 2;
-            var y = H / 2;
             var locked = match.TargetingBug || (actor.IsVirus && match.TargetingFairy);
             var empty = !actor.IsVirus && match.PumpNeedsRelease;
             var spraying = !actor.IsVirus && match.Spraying;
@@ -588,8 +600,8 @@ namespace ShampooFairy.Mvp
         {
             // The map is north-up (+Z). In overview the camera points at the
             // house, so keep the selected actor's facing instead of its bearing.
-            var forward = game.FirstPerson || (game.Spectating && game.SpectatorTarget != null)
-                ? game.ViewCamera.transform.forward : game.Selected.transform.forward;
+            var viewed = game.Spectating ? game.SpectatorTarget : game.Selected;
+            var forward = game.FirstPerson ? game.ViewCamera.transform.forward : (viewed ?? game.Selected).transform.forward;
             return Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg;
         }
 
@@ -670,7 +682,7 @@ namespace ShampooFairy.Mvp
             Card(new Rect(x - 30, y - 26, 640, 712));
             Bottle(x + 26, y + 33, Mint);
             Label(x + 60, y, 380, 40, "샴푸요정   /   버블 저택", 26, Color.white, true);
-            Label(x + 61, y + 38, 520, 26, "나머지 캐릭터는 봇이 맡아요. 요정 4명당 바이러스 1명을 추천해요.", 15, Soft);
+            DrawViewChoice(x + 60, y + 42, 520);
             if (match.Lan != null)
             {
                 if (Button(new Rect(x + 460, y, 120, 36), "LAN 홈", false)) { match.Lan.Leave(); return; }
@@ -691,7 +703,7 @@ namespace ShampooFairy.Mvp
             y += 38;
             for (var i = 0; i < Names.Length; i++)
                 if (Button(new Rect(x + i * 118, y, 108, 44), Names[i], role == i, Accent(i))) role = i;
-            Label(x, y + 53, 580, 30, role == 4 ? "E로 포탈을 열어 감염체를 풀어요. 오염은 감염체만 퍼뜨려요." :
+            Label(x, y + 53, 580, 30, role == 4 ? "E로 포탈 개방  ·  감염체 10마리 포획 시 폭탄 1개  ·  우클릭 / R 투척" :
                 role == 3 ? "Q로 바이러스를 제압하고 E나 좌클릭으로 포탈을 영구 봉쇄해요." :
                 $"Q  {Skills[role]}    ·    E로 {match.Settings.portalReach:0.#}m 안의 활성 포탈을 {match.Settings.portalPauseSeconds:0}초간 정지해요.", 16, Soft);
             y += 98;
@@ -750,6 +762,14 @@ namespace ShampooFairy.Mvp
             if (!Mathf.Approximately(current, value)) match.MouseSensitivity = value;
             DrawSliderTrack(track, Mathf.InverseLerp(min, max, match.MouseSensitivity), Mint);
             Center(x + 396, y, 72, 38, $"{match.MouseSensitivity:0.000}", 17, Mint);
+        }
+
+        private void DrawViewChoice(float x, float y, float width = 580)
+        {
+            Label(x, y, 114, 34, "내 시점 · Tab", 16, Soft, true);
+            float half = (width - 124) / 2;
+            if (Button(new Rect(x + 120, y, half - 4, 34), "2D", match.FlatView)) match.SetView2D(true);
+            if (Button(new Rect(x + 124 + half, y, half - 4, 34), "3D 1인칭", !match.FlatView)) match.SetView2D(false);
         }
 
         private int Stepper(float x, float y, string label, int value, int min, int max)

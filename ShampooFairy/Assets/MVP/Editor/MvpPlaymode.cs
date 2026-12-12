@@ -63,6 +63,9 @@ namespace ShampooFairy.Mvp.Editor
                 mouse=InputSystem.AddDevice<Mouse>("ManorTests");
                 InputSystem.EnableDevice(keyboard);
                 InputSystem.EnableDevice(mouse);
+                // The v24 camera regression suite explicitly exercises first-person mode.
+                match.SetView2D(false, false);
+                Input(); Input();
                 CheckLayout();
                 CheckSpread();
                 CheckControls();
@@ -193,12 +196,12 @@ namespace ShampooFairy.Mvp.Editor
             Input(dx:10);
             Require(Mathf.Abs(Vector3.Angle(MvpActor.Flat(aim), MvpActor.Flat(camera.forward))-3.25f)<.02f,
                 "normal mouse response resumes at the configured sensitivity");
-            Input(Key.Tab);
-            Require(m.Selected.IsVirus,"Tab switches team");
+            Input(Key.T);
+            Require(m.Selected.IsVirus,"T switches team");
             Input(Key.Enter);
             Require(m.Selected.IsVirus && !m.Spraying,"Enter neither changes teams nor sprays as a virus");
-            Input(Key.Tab);
-            Require(m.Selected==actor,"Tab restores last fairy");
+            Input(Key.T);
+            Require(m.Selected==actor,"T restores last fairy");
             Input(Key.C);
             Require(m.Overview && !m.FirstPerson,"C overview");
             m.UpdateCamera();
@@ -283,13 +286,13 @@ namespace ShampooFairy.Mvp.Editor
                 "re-press after landing jumps again and WASD works in the air");
             for(int i=0; i<11; i++){ Input(i==4 ? Key.Space : Key.None); Sim(1); }
             Require(!fairy.Airborne, "pressing again in midair does not double jump");
-            Input(Key.Tab);
+            Input(Key.T);
             var virus=m.Selected;
             Input(Key.Space);
             Sim(1);
             Require(virus.IsVirus && virus.Airborne && Mathf.Abs(camera.position.y-virus.transform.position.y-.53f)<.005f,
                 "virus has the same Space jump and its own eye height");
-            Input(Key.Tab);
+            Input(Key.T);
             Sim(15);
             Require(!virus.Airborne && m.Selected==fairy,"switched actor lands with bots disabled");
             Input(Key.C);

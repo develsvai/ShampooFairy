@@ -15,7 +15,7 @@ namespace ShampooFairy.Mvp
             Join, Rejected, Lobby, Prefer, Start, Input, State, Bot, Notice, Effect, Heartbeat, Hit, Bubble
         }
 
-        private const uint Protocol = 0x354E4653; // SFN5, little-endian
+        private const uint Protocol = 0x364E4653; // SFN6: 16-bit input flags for independent movement basis and bomb.
         private readonly MvpMatch match;
         private ManorWire wire;
         private readonly Dictionary<int, double> heard = new();
@@ -315,7 +315,7 @@ namespace ShampooFairy.Mvp
                 {
                     inputInterval -= dt;
                     if (inputInterval <= 0 || previous.X != input.X || previous.Z != input.Z ||
-                        input.Keys != previous.Keys || (input.Keys & ~ActionKey.Hold) != 0)
+                        input.Keys != previous.Keys || (input.Keys & ~(ActionKey.Hold | ActionKey.ScreenAxes)) != 0)
                     {
                         sent++;
                         Send(Packet.Input, w => { w.Write(round); w.Write(sent); input.Write(w); });
@@ -471,7 +471,7 @@ namespace ShampooFairy.Mvp
                     if (Stage != LanStage.Game || game != round || seq <= seat.Sequence) return;
                     // Keep the aim of each click and preserve release/press ordering
                     // when multiple client frames arrive in the same TCP read.
-                    if ((cmd.Keys & ~ActionKey.Hold) != 0 ||
+                    if ((cmd.Keys & ~(ActionKey.Hold | ActionKey.ScreenAxes)) != 0 ||
                         (seat.Input.Has(ActionKey.Hold) && !cmd.Has(ActionKey.Hold)))
                     {
                         if (seat.Pending.Count >= 12) throw new InvalidDataException();
@@ -479,7 +479,7 @@ namespace ShampooFairy.Mvp
                     }
                     seat.Sequence = seq;
                     seat.Input = cmd;
-                    seat.Input.Keys &= ActionKey.Hold;
+                    seat.Input.Keys &= ActionKey.Hold | ActionKey.ScreenAxes;
                     seat.LastInput = Now;
                     return;
                 default: throw new InvalidDataException();

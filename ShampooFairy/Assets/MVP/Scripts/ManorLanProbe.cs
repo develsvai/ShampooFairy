@@ -12,7 +12,7 @@ namespace ShampooFairy.Mvp
     // with -manorHost and -manorGuest respectively and distinct absolute -logFile paths.
     internal sealed class ManorLanProbe : MonoBehaviour
     {
-        private static bool host, jumped, cast, paused, fired, thrown;
+        private static bool host, jumped, cast, paused, fired, thrown, capture;
         private float deadline;
         private string directory;
         private MvpMatch game;
@@ -22,29 +22,37 @@ namespace ShampooFairy.Mvp
         {
             var args = Environment.GetCommandLineArgs();
             host = args.Contains("-manorHost");
+            capture = !args.Contains("-manorNoCapture");
             if (host || args.Contains("-manorGuest"))
                 UnityEngine.Object.FindAnyObjectByType<MvpMatch>().gameObject.AddComponent<ManorLanProbe>();
         }
 
         public static ManorInput Controls(MvpMatch m)
         {
+            bool flat = host ? ((int)m.Elapsed % 2 == 1) : ((int)m.Elapsed % 2 == 0);
+            if (m.FlatView != flat) m.SetView2D(flat, false);
             var input = new ManorInput { Yaw = host ? 270 : 90, Pitch = m.Elapsed < 1.5f ? 4 : 7 };
+            if (flat) input.Keys |= ActionKey.ScreenAxes;
             if (host)
             {
                 if (m.Elapsed > 6.15f) input.Pitch = 3.65f;
                 if (!thrown && m.Elapsed > 6.65f)
                 {
                     thrown = true;
-                    input.Keys = ActionKey.Bomb;
+                    input.Keys |= ActionKey.Bomb;
                 }
                 if (!fired && m.Elapsed > 5.3f)
                 {
                     fired = true;
-                    input.Keys = ActionKey.Attack;
+                    input.Keys |= ActionKey.Attack;
                 }
                 return input;
             }
-            if (m.Elapsed < .5f) input.Z = 1;
+            if (m.Elapsed < .5f)
+            {
+                if (flat) input.X = 1;
+                else input.Z = 1;
+            }
             if (!jumped && m.Elapsed > .12f) { input.Keys |= ActionKey.Jump; jumped = true; }
             if (!cast && m.Elapsed > .85f) { input.Keys |= ActionKey.Skill; cast = true; }
             if (!paused && m.Elapsed > 3.25f) { input.Keys |= ActionKey.Open; paused = true; }
@@ -63,7 +71,7 @@ namespace ShampooFairy.Mvp
             deadline = Time.realtimeSinceStartup + 45;
             directory = Path.GetDirectoryName(Application.consoleLogPath);
             var lan = game.Lan;
-            while (!UnityEngine.Rendering.SplashScreen.isFinished) yield return null;
+            while (capture && !UnityEngine.Rendering.SplashScreen.isFinished) yield return null;
             yield return new WaitForSecondsRealtime(.5f);
             if (host)
             {
@@ -73,7 +81,7 @@ namespace ShampooFairy.Mvp
                 Debug.Log("PROBE_HOST_READY " + lan.Status);
                 while (lan.Humans != 2) yield return null;
                 yield return new WaitForSecondsRealtime(1.3f);
-                yield return new WaitForEndOfFrame();
+                if (capture) yield return new WaitForEndOfFrame();
                 yield return Shot("lobby");
                 lan.StartGame();
                 var origin = MvpManor.Point(32.5f, 11.5f);
@@ -83,7 +91,7 @@ namespace ShampooFairy.Mvp
             else
             {
                 while (!lan.Rooms.Any(r => r.Ip == "127.0.0.1" && r.Name == "거품 파티")) yield return null;
-                yield return new WaitForEndOfFrame();
+                if (capture) yield return new WaitForEndOfFrame();
                 yield return Shot("found");
                 lan.Join("포도", "127.0.0.1");
                 while (lan.Stage != LanStage.Lobby) yield return null;
@@ -94,11 +102,18 @@ namespace ShampooFairy.Mvp
             bool air = false, skill = false, moved = false, hit = false;
             var initial = game.Actors[0].transform.position;
             bool placed = false, checkedPause = false, checkedBlock = false, duel = false;
-            bool armed = false, observed = false;
+            bool armed = false, observed = false, flatSpray = false;
+            int switches = 0;
+            bool lastFlat = game.FlatView;
             bool returned = false, protection = false;
             while (game.Elapsed < 8.65f)
             {
                 var guest = game.Actors[0];
+                if (game.FlatView != lastFlat)
+                {
+                    switches++;
+                    lastFlat = game.FlatView;
+                }
                 air |= guest.transform.position.y > .35f;
                 skill |= guest.SkillRemaining > 0;
                 moved |= (guest.transform.position - initial).sqrMagnitude > 2;
@@ -111,8 +126,13 @@ namespace ShampooFairy.Mvp
                 if (!host && game.Elapsed > 1.75f && !captured)
                 {
                     captured = true;
-                    yield return new WaitForEndOfFrame();
+                    if (capture) yield return new WaitForEndOfFrame();
                     yield return Shot("game");
+                }
+                if (!host && !flatSpray && game.Playing2D && game.Spraying && game.Elapsed > 2.08f)
+                {
+                    flatSpray = true;
+                    yield return Shot("flat-spray");
                 }
                 if (host && !placed && game.Elapsed > 2.65f)
                 {
@@ -123,6 +143,9 @@ namespace ShampooFairy.Mvp
                     active.Active = true;
                     active.Root.transform.position = target;
                     game.Art.UpdatePortalVisual(active);
+                    // Keep the interaction within reach regardless of the two renderers'
+                    // startup frame times. Movement and jumping are checked independently.
+                    guest.Teleport(target - Vector3.right * 2);
                     game.Selected.Teleport(target + Vector3.right * 3);
                 }
                 if (!checkedPause && game.Portals.Any(p => p.PauseRemaining > 0) && game.Elapsed > 3.6f)
@@ -179,10 +202,10 @@ namespace ShampooFairy.Mvp
                 }
                 yield return null;
             }
-            var ok = protection && observed && game.Actors[1].Alive && checkedBlock && air && skill && moved && hit && checkedPause && game.Actors[0].Energy < 59 && game.Grid.InfectionScore > 0 &&
+            var ok = switches >= 6 && protection && observed && game.Actors[1].Alive && checkedBlock && air && skill && moved && hit && checkedPause && game.Actors[0].Energy < 59 && game.Grid.InfectionScore > 0 &&
                 game.Actors.Count(a => a.Human) == 2 && lan.Stage == LanStage.Game;
             Debug.Log($"PROBE_DONE success={ok} host={host} jump={air} move={moved} skill={skill} " +
-                $"hit={hit} paused={checkedPause} blocked={checkedBlock} direct={observed} protection={protection} energy={game.Actors[0].Energy} infected={game.Grid.InfectionScore} elapsed={game.Elapsed}");
+                $"hit={hit} paused={checkedPause} blocked={checkedBlock} direct={observed} protection={protection} switches={switches} flat={game.FlatView} energy={game.Actors[0].Energy} infected={game.Grid.InfectionScore} elapsed={game.Elapsed}");
             // PNG compression can starve the input heartbeat during a held spray.
             // Save the match captures only after both peers have finished playing.
             foreach (var shot in frames)
@@ -198,6 +221,7 @@ namespace ShampooFairy.Mvp
         private bool captured;
         private IEnumerator Shot(string label)
         {
+            if (!capture) yield break;
             yield return new WaitForEndOfFrame();
             var tex = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
             tex.ReadPixels(new Rect(0, 0, tex.width, tex.height), 0, 0);

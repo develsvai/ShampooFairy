@@ -9,6 +9,8 @@ namespace ShampooFairy.Mvp
         private const int Columns = 33, Rows = 41;
         public readonly Vector3[] Contacts = new Vector3[Columns];
         private readonly GameObject root;
+        internal bool Visible => root && root.activeSelf;
+        internal Vector3 Origin { get; private set; }
         private readonly Mesh sheet;
         private readonly Material water;
         // The surface and every particle share a single dynamic mesh and draw call.
@@ -75,6 +77,7 @@ namespace ShampooFairy.Mvp
             float neck = Mathf.Min(.18f, reach * .33f);
             var start = local ? eye.position + (forward + .12f * right - .94f * up) * neck
                               : eye.position + forward * .10f - Vector3.up * .08f;
+            Origin = start;
             float nozzle = neck * .27f * Mathf.Lerp(.78f, 1f, strength);
             // Keep the flow phase continuous when the aim crosses a nearby object.
             float flow = clock * 2.05f;

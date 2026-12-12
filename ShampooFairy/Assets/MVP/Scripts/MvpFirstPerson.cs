@@ -12,7 +12,21 @@ namespace ShampooFairy.Mvp
         public bool Spectating => Selected != null && !Selected.IsVirus && !Selected.Alive;
         public MvpActor SpectatorTarget { get; private set; }
         private MvpActor Viewer => Spectating ? SpectatorTarget : Selected;
-        public bool FirstPerson => Viewer != null && (Spectating || !Overview);
+        private int viewMode = -1;
+        public bool FlatView => viewMode < 0 ? Selected != null && Selected.IsVirus : viewMode == 1;
+        public bool Playing2D => FlatView && !Overview;
+        public bool FirstPerson => !FlatView && Viewer != null && (Spectating || !Overview);
+        public void SetView2D(bool flat, bool save = true)
+        {
+            viewMode = flat ? 1 : 0;
+            if (save && !Application.isBatchMode) { PlayerPrefs.SetInt("Manor.View2D", viewMode); PlayerPrefs.Save(); }
+            // A local presentation change: do not select, respawn, stop a skill or reset the round.
+            if (Selected != null) { yaw = Selected.transform.eulerAngles.y; pitch = Selected.LookPitch; }
+            ResetMouseLook();
+            if (Running && !MenuOpen) wantsCursorLock = true;
+            if (ViewCamera != null) UpdateCamera();
+            SyncPointer();
+        }
         public bool TargetingBug { get; private set; }
         public bool TargetingFairy { get; private set; }
         public bool FoamOnScreen => Running && !RoundOver && Selected != null && Selected.Alive && Selected.BlindRemaining > 0;
@@ -23,7 +37,7 @@ namespace ShampooFairy.Mvp
         public float ActorTop(MvpActor actor) => actor.IsVirus ? .74f : .55f;
         public float PortalTop => .76f;
         private const float PortalScale = .29f;
-        private float CreatureScale => FirstPerson ? .50f : 2.1f;
+        private float CreatureScale => !Overview ? .50f : 2.1f;
         private const float BugScale = .90f;
         private const float BugCenter = .255f;
         private float yaw, pitch;
@@ -31,6 +45,7 @@ namespace ShampooFairy.Mvp
         private uint lastLookUpdate = uint.MaxValue;
         private int settlingLookUpdates;
         private Vector2Int lookWindow;
+        private int? worldCullingMask;
 
         // The two ranks leave a clear sightline through the bathroom door.
         private static Vector3 FairySlot(int i)
@@ -44,7 +59,7 @@ namespace ShampooFairy.Mvp
         {
             if (Application.isBatchMode) return;
             if (MenuOpen || RoundOver || !Application.isFocused || (Lan != null && !Multiplayer && Lan.Stage != LanStage.Solo)) wantsCursorLock = false;
-            var shouldLock = Running && wantsCursorLock;
+            var shouldLock = Running && wantsCursorLock && FirstPerson;
             if (shouldLock != Captured)
             {
                 Cursor.lockState = shouldLock ? CursorLockMode.Locked : CursorLockMode.None;
@@ -127,6 +142,7 @@ namespace ShampooFairy.Mvp
                 SuspendMovement();
                 return false;
             }
+            if (k != null && k.tabKey.wasPressedThisFrame) SetView2D(!FlatView);
             if (Spectating)
             {
                 SuspendMovement();
@@ -139,7 +155,7 @@ namespace ShampooFairy.Mvp
             }
             if (k != null && solo)
             {
-                if (k.tabKey.wasPressedThisFrame)
+                if (k.tKey.wasPressedThisFrame)
                     Select(Selected.IsVirus ? lastFairy : lastVirus);
                 for (var i = 0; i < 4; i++)
                     if (k[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) Select(Actors[i]);
@@ -192,21 +208,25 @@ namespace ShampooFairy.Mvp
 
         private ManorInput SampleInput(Vector3 input, Keyboard k, Mouse mouse, float dt)
         {
+            bool flat = Playing2D;
+            bool pointer = mouse != null && (!flat || !MvpHud.BlocksWorldInput(mouse.position.ReadValue(), Selected.IsVirus));
             bool jump = k != null && k.spaceKey.wasPressedThisFrame;
-            bool left = mouse != null && mouse.leftButton.wasPressedThisFrame;
-            bool bomb = Selected.IsVirus && ((mouse != null && mouse.rightButton.wasPressedThisFrame) ||
+            bool left = pointer && mouse.leftButton.wasPressedThisFrame;
+            bool bomb = Selected.IsVirus && ((pointer && mouse.rightButton.wasPressedThisFrame) ||
                 (k != null && k.rKey.wasPressedThisFrame));
-            bool sprayHeld = (mouse != null && mouse.rightButton.isPressed) ||
+            bool sprayHeld = (pointer && mouse.rightButton.isPressed) ||
                 (k != null && (k.enterKey.isPressed || k.numpadEnterKey.isPressed));
-            bool sprayPressed = (mouse != null && mouse.rightButton.wasPressedThisFrame) ||
+            bool sprayPressed = (pointer && mouse.rightButton.wasPressedThisFrame) ||
                 (k != null && (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame));
             if (jump || left || bomb || sprayHeld || sprayPressed || input != Vector3.zero || (k != null &&
                 (k.qKey.isPressed || k.eKey.isPressed || k.fKey.isPressed))) wantsCursorLock = true;
-            ReadMouseLook(mouse, dt);
+            if (!flat) ReadMouseLook(mouse, dt);
+            else if (pointer) AimFromPointer(mouse.position.ReadValue(), !Selected.IsVirus && (sprayHeld || sprayPressed));
             var cmd = new ManorInput { X = input.x, Z = input.z, Yaw = yaw, Pitch = pitch };
+            if (flat) cmd.Keys |= ActionKey.ScreenAxes;
             if (jump) cmd.Keys |= ActionKey.Jump;
-            if (left && (Captured || Application.isBatchMode)) cmd.Keys |= ActionKey.Attack;
-            if (bomb && (Captured || Application.isBatchMode || (k != null && k.rKey.wasPressedThisFrame)))
+            if (left && (flat || Captured || Application.isBatchMode)) cmd.Keys |= ActionKey.Attack;
+            if (bomb && (flat || Captured || Application.isBatchMode || (k != null && k.rKey.wasPressedThisFrame)))
                 cmd.Keys |= ActionKey.Bomb;
             if (!Selected.IsVirus && sprayHeld) cmd.Keys |= ActionKey.Hold;
             if (!Selected.IsVirus && sprayPressed) cmd.Keys |= ActionKey.Press;
@@ -224,13 +244,13 @@ namespace ShampooFairy.Mvp
             if (local) { yaw = cmd.Yaw; pitch = cmd.Pitch; }
             var facing = Quaternion.Euler(0, cmd.Yaw, 0);
             if (cmd.Has(ActionKey.Jump)) actor.Jump(Settings.jumpHeight);
-            actor.Move(movement ?? (facing * new Vector3(cmd.X, 0, cmd.Z)), dt, Settings, false);
+            actor.Move(movement ?? cmd.WorldMovement, dt, Settings, false);
             actor.transform.rotation = facing;
             actor.LookPitch = cmd.Pitch;
             var ray = SightRay(actor);
             if (local)
             {
-                PlaceEyes();
+                if (FirstPerson) PlaceEyes();
                 AimingAtFloor = TraceSpray(ray, out var end);
                 Aim = end;
             }
@@ -351,6 +371,19 @@ namespace ShampooFairy.Mvp
             ViewCamera.transform.SetPositionAndRotation(eye, orientation);
         }
 
+        // The same sight ray resolves attacks in both views. Screen movement stays
+        // independent of the aim direction, even for a virus carrying a bomb.
+        private void AimFromPointer(Vector2 pointer, bool washing)
+        {
+            var target = MvpHud.FlatPointerWorld(pointer, Selected.transform.position);
+            var delta = Flat(target - Selected.transform.position);
+            if (delta.sqrMagnitude < .0001f) return;
+            float height = washing ? StainHeight : BugCenter;
+            float eye = Selected.transform.position.y + (Selected.IsVirus ? .53f : .48f);
+            yaw = Mathf.Repeat(Mathf.Atan2(delta.x, delta.z) * Mathf.Rad2Deg, 360f);
+            pitch = Mathf.Clamp(Mathf.Atan2(eye - height, delta.magnitude) * Mathf.Rad2Deg, -79f, 82f);
+        }
+
         private void SizeBug(Bug bug)
         {
             // Shrink the body around the reticle height, leaving click assistance unchanged.
@@ -370,7 +403,9 @@ namespace ShampooFairy.Mvp
         {
             if (!Spectating) SpectatorTarget = null;
             else if (SpectatorTarget == null || !SpectatorTarget.Alive) CycleSpectator(1);
-            if (Interior && Interior.activeSelf != FirstPerson) Interior.SetActive(FirstPerson);
+            worldCullingMask ??= ViewCamera.cullingMask;
+            ViewCamera.cullingMask = FlatView ? 0 : worldCullingMask.Value;
+            if (Interior && Interior.activeSelf != !Overview) Interior.SetActive(!Overview);
             ViewCamera.orthographic = !FirstPerson;
             if (FirstPerson)
             {
@@ -419,7 +454,7 @@ namespace ShampooFairy.Mvp
                 portal.Entrance.gameObject.SetActive(!portal.Sealed && !inside);
                 portal.Entrance.rotation = FaceViewer(portal.Position);
             }
-            if (FoamOnScreen)
+            if (FoamOnScreen && !FlatView)
             {
                 if (!foam) foam = MvpFoam.Create(transform);
                 foam.Cover(ViewCamera, Selected.BlindRemaining, Settings.statusDuration);

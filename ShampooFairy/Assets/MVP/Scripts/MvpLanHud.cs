@@ -298,7 +298,7 @@ namespace ShampooFairy.Mvp
             Dim();
             var result = match.RoundOver;
             var x = W / 2 - 290;
-            var height = result ? 474 : 368;
+            var height = result ? 524 : 418;
             var y = (H - height) / 2;
             Card(new Rect(x - 30, y, 640, height));
             if (result) DrawResultStats(x + 38, y + 17);
@@ -309,6 +309,7 @@ namespace ShampooFairy.Mvp
                 Label(x, y + 74, 580, 28, "설정을 보는 동안에도 경기는 계속됩니다.", 17, Gold);
             }
             var bottom = y + height;
+            DrawViewChoice(x, bottom - 290);
             DrawSensitivity(x, bottom - 240);
             DrawVolumes(x, bottom - 190);
             Status(x, bottom - 139, 580, result && !Lan.IsHost ? "방장이 대기실로 돌아가기를 기다리는 중입니다." : Lan.RoomName);
@@ -334,14 +335,11 @@ namespace ShampooFairy.Mvp
 
         private void DrawLanControls(MvpActor actor, float x, float y)
         {
-            var instructions = match.Overview ? "전술 지도에서도 경기는 계속됩니다." :
-                actor.IsVirus ? "우클릭 / R 폭탄 투척   ·   Q / F 포탈 생성" :
-                actor.Role == 3 ? "Q 직격 제압    ·    E / 좌클릭 포탈 봉쇄" :
-                $"Q {Skills[actor.Role]}    ·    E 포탈 {match.Settings.portalPauseSeconds:0}초 정지";
-            Label(x, y, 362, 26, instructions, 15, Soft);
+            var instructions = ViewControls(actor);
+            Label(x, y, 415, 26, instructions, 15, Soft);
             var index = match.Actors.IndexOf(actor);
             var me = index < 0 || index >= Lan.Players.Count ? PlayerName : Lan.Players[index].Name;
-            Right(x + 363, y, 333, 26, $"{me}    ·    LAN {Lan.Humans}명 연결", 15, Mint);
+            Right(x + 416, y, 280, 26, $"{me}    ·    LAN {Lan.Humans}명 연결", 15, Mint);
         }
     }
 }

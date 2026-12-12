@@ -11,7 +11,7 @@ namespace ShampooFairy.Mvp
     internal sealed class ManorWire : IDisposable
     {
         public const int Port = 47831;
-        private const byte BeaconVersion = 5;
+        private const byte BeaconVersion = 6;
         private const int MaxFrame = 32768, Header = 2, MaxTitle = 96;
         private static double Now => (double)Stopwatch.GetTimestamp() / Stopwatch.Frequency;
         private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);

@@ -40,22 +40,27 @@ namespace ShampooFairy.Mvp
         private MvpSpray WaterFor(MvpActor actor)
         {
             if (actor == Selected) return spray;
-            var state = actor.Pump;
-            if (state.RemoteWater == null)
-            {
-                state.RemoteWater = new MvpSpray(roundRoot, Art);
-                state.Emitter = new GameObject("Spray origin").transform;
-                state.Emitter.SetParent(roundRoot, false);
-            }
-            return state.RemoteWater;
+            return actor.Pump.RemoteWater ??= new MvpSpray(roundRoot, Art);
         }
 
         private void DrawWater(MvpActor actor, Ray ray, MvpSpray water, float fraction)
         {
-            bool local = actor == Selected;
-            var source = local ? ViewCamera.transform : actor.Pump.Emitter;
-            if (!local) source.SetPositionAndRotation(ray.origin, Quaternion.LookRotation(ray.direction));
-            water.Show(source, ViewCamera.transform, Settings.cleanRange, .5f + .5f * fraction, Elapsed, local);
+            // Only a first-person player's camera sits at the nozzle. The flat map
+            // renders the same clipped contacts from the actor, like a remote spray.
+            bool firstPerson = actor == Selected && FirstPerson;
+            var source = ViewCamera.transform;
+            if (!firstPerson)
+            {
+                var state = actor.Pump;
+                if (!state.Emitter)
+                {
+                    state.Emitter = new GameObject("Spray origin").transform;
+                    state.Emitter.SetParent(roundRoot, false);
+                }
+                source = state.Emitter;
+                source.SetPositionAndRotation(ray.origin, Quaternion.LookRotation(ray.direction));
+            }
+            water.Show(source, ViewCamera.transform, Settings.cleanRange, .5f + .5f * fraction, Elapsed, firstPerson);
         }
 
         // Target the visible surface, including the small offset of ink above the parquet.

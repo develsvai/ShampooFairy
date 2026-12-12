@@ -9,9 +9,10 @@ using UnityEngine;
 namespace ShampooFairy.Mvp
 {
     [Flags]
-    internal enum ActionKey : byte
+    internal enum ActionKey : ushort
     {
-        Jump = 1, Attack = 2, Skill = 4, Open = 8, Create = 16, Press = 32, Hold = 64, Bomb = 128
+        Jump = 1, Attack = 2, Skill = 4, Open = 8, Create = 16, Press = 32, Hold = 64, Bomb = 128,
+        ScreenAxes = 256
     }
 
     internal enum LanFx : byte { Shampoo, Beam, Pulse }
@@ -21,21 +22,22 @@ namespace ShampooFairy.Mvp
     {
         public float X, Z, Yaw, Pitch;
         public ActionKey Keys;
-        public Vector3 WorldMovement => Quaternion.Euler(0, Yaw, 0) * new Vector3(X, 0, Z);
+        public Vector3 WorldMovement => Has(ActionKey.ScreenAxes) ? new Vector3(X, 0, Z) :
+            Quaternion.Euler(0, Yaw, 0) * new Vector3(X, 0, Z);
 
         public bool Has(ActionKey key) => (Keys & key) != 0;
         public void Write(BinaryWriter w)
         {
             w.Write((sbyte)X); w.Write((sbyte)Z);
-            w.Write(Mathf.Repeat(Yaw, 360f)); w.Write(Pitch); w.Write((byte)Keys);
+            w.Write(Mathf.Repeat(Yaw, 360f)); w.Write(Pitch); w.Write((ushort)Keys);
         }
 
         public static ManorInput Read(BinaryReader r)
         {
             var c = new ManorInput { X = r.ReadSByte(), Z = r.ReadSByte(), Yaw = r.ReadSingle(),
-                Pitch = r.ReadSingle(), Keys = (ActionKey)r.ReadByte() };
+                Pitch = r.ReadSingle(), Keys = (ActionKey)r.ReadUInt16() };
             if (!(Mathf.Abs(c.X) <= 1 && Mathf.Abs(c.Z) <= 1 && c.Yaw >= 0 && c.Yaw <= 360 &&
-                c.Pitch >= -79 && c.Pitch <= 82)) throw new InvalidDataException();
+                c.Pitch >= -79 && c.Pitch <= 82 && (ushort)c.Keys < 512)) throw new InvalidDataException();
             return c;
         }
     }
@@ -123,8 +125,7 @@ namespace ShampooFairy.Mvp
         {
             // Only protect a changed direction until it reaches the host. Steady
             // movement must still accept corrections even with packets in flight.
-            if (input.X != lastDirection.X || input.Z != lastDirection.Z ||
-                ((input.X != 0 || input.Z != 0) && Mathf.Abs(Mathf.DeltaAngle(lastDirection.Yaw, input.Yaw)) >= 45))
+            if ((input.WorldMovement - lastDirection.WorldMovement).sqrMagnitude > .001f)
             {
                 lastDirection = input;
                 directionSequence = sequence;

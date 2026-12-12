@@ -1,0 +1,414 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Collections;
+using System.Reflection;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+
+namespace ShampooFairy.Mvp.Editor
+{
+    [InitializeOnLoad]
+    public static class ManorDimensionChecks
+    {
+        private const string Pending = "Manor.DimensionCheck";
+        static ManorDimensionChecks() => EditorApplication.playModeStateChanged += OnMode;
+
+        [MenuItem("Shampoo Fairy/Dimensions/Preview Virus 2D")]
+        public static void PreviewVirus() => Start(1);
+        [MenuItem("Shampoo Fairy/Dimensions/Preview Fairy 3D")]
+        public static void PreviewFairy() => Start(2);
+        [MenuItem("Shampoo Fairy/Dimensions/Validate Shared World")]
+        public static void Validate() => Start(3);
+        [MenuItem("Shampoo Fairy/Dimensions/Preview Skill Effects 2D")]
+        public static void PreviewEffects() => Start(4);
+        [MenuItem("Shampoo Fairy/Dimensions/Validate LAN Dimensions")]
+        public static void ValidateLan() => Start(5);
+        public static void TestLanDimensionsBatch()
+        {
+            if (!Application.isBatchMode) throw new InvalidOperationException("Use a disposable batch project.");
+            Start(5);
+        }
+
+        private static void Start(int mode)
+        {
+            EditorApplication.isPaused = false;
+            if (EditorApplication.isPlaying)
+            {
+                Run(mode);
+                return;
+            }
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            EditorSceneManager.OpenScene(MvpBuilder.Path);
+            SessionState.SetInt(Pending, mode);
+            EditorApplication.isPlaying = true;
+        }
+
+        private static void OnMode(PlayModeStateChange state)
+        {
+            if (state != PlayModeStateChange.EnteredPlayMode) return;
+            int mode = SessionState.GetInt(Pending, 0);
+            if (mode == 0) return;
+            SessionState.EraseInt(Pending);
+            if (Application.isBatchMode) Run(mode);
+            else EditorApplication.delayCall += () => Run(mode);
+        }
+
+        private static void Run(int mode)
+        {
+            var m = UnityEngine.Object.FindAnyObjectByType<MvpMatch>();
+            if (!m) throw new InvalidOperationException("Open PortalHouse first.");
+            if (mode == 5) { MvpValidation.ValidateLanInEditor(m); return; }
+            if (mode != 3)
+            {
+                m.EnableLan().Solo();
+                m.Select(m.Actors.First(a => a.IsVirus == (mode != 2)));
+                m.SetView2D(mode != 2, false);
+                m.Overview = false;
+                m.UpdateCamera();
+                if (mode == 4) StageEffects(m);
+                return;
+            }
+            var report = new StringBuilder();
+            void Check(bool ok, string message)
+            {
+                if (!ok) throw new InvalidOperationException(message);
+                report.AppendLine("PASS " + message);
+            }
+            Keyboard keyboard = null;
+            Mouse mouse = null;
+            var oldInput = InputSystem.settings.editorInputBehaviorInPlayMode;
+            var oldBackground = InputSystem.settings.backgroundBehavior;
+            int oldView = PlayerPrefs.GetInt("Manor.View2D", -1);
+            try
+            {
+                m.enabled = false;
+                m.BeginRound(4, 1, 3, 5, 4);
+                m.SetView2D(true, false);
+                m.BotsEnabled = false;
+                var virus = m.Selected;
+                var fairy = m.Actors[0];
+                var origin = MvpManor.Point(32.5f, 11.5f);
+                Check(m.Playing2D && !m.FirstPerson && m.ViewCamera.cullingMask == 0, "virus selects 2D presentation");
+                int infection = m.Grid.InfectionScore, portals = m.Portals.Count;
+                var identities = m.Actors.ToArray();
+                foreach (float yaw in new[] { 0, 43, 90, 180, 270, 352 })
+                {
+                    virus.Teleport(origin);
+                    m.DriveActor(virus, new ManorInput { Z = 1, Yaw = yaw, Keys = ActionKey.ScreenAxes }, .05f, false);
+                    var delta = MvpActor.Flat(virus.transform.position - origin);
+                    Check((delta - Vector3.forward * m.Settings.virusSpeed * .05f).magnitude < .015f,
+                        "virus W stays north at yaw " + yaw);
+                }
+                m.Select(fairy);
+                m.SetView2D(false, false);
+                m.UpdateCamera();
+                Check(m.FirstPerson && !m.FlatView && !m.ViewCamera.orthographic && m.ViewCamera.cullingMask != 0,
+                    "fairy restores perspective camera and world rendering");
+                fairy.Teleport(origin);
+                m.DriveActor(fairy, new ManorInput { Z = 1, Yaw = 90 }, .05f, false);
+                Check((MvpActor.Flat(fairy.transform.position - origin) - Vector3.right * m.Settings.fairySpeed * .05f).magnitude < .015f,
+                    "fairy W retains camera-relative movement");
+                m.Select(virus);
+                m.SetView2D(true, false);
+                m.UpdateCamera();
+                Check(identities.SequenceEqual(m.Actors) && portals == m.Portals.Count && infection == m.Grid.InfectionScore,
+                    "switching dimensions preserves actors, portals and infection");
+                virus.Teleport(origin);
+                m.DriveActor(virus, new ManorInput { X = 1, Z = 1, Yaw = 270, Keys = ActionKey.ScreenAxes }, .05f, false);
+                Check(Mathf.Abs(MvpActor.Flat(virus.transform.position - origin).magnitude - m.Settings.virusSpeed * .05f) < .015f,
+                    "virus diagonal speed is normalized");
+                var wall = UnityEngine.Object.FindObjectsByType<BoxCollider>()
+                    .First(c => c.gameObject.layer == 8 && c.bounds.size.x > 5 && c.bounds.size.z < .65f &&
+                        m.Grid.CanStand(MvpGrid.Cell(c.bounds.center + Vector3.forward * 1.5f)));
+                var start = new Vector3(wall.bounds.center.x, 0, wall.bounds.max.z + 1.5f);
+                virus.Teleport(start);
+                for (int i = 0; i < 15; i++) m.DriveActor(virus, new ManorInput { Z = -1 }, .05f, false);
+                Check(virus.transform.position.z > wall.bounds.max.z, "2D movement stops at the shared 3D wall");
+
+                InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                keyboard = InputSystem.AddDevice<Keyboard>("DimensionChecks");
+                mouse = InputSystem.AddDevice<Mouse>("DimensionChecks");
+                InputSystem.EnableDevice(keyboard);
+                InputSystem.EnableDevice(mouse);
+                void Keys(params Key[] keys)
+                {
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState(keys));
+                    InputSystem.QueueStateEvent(mouse, new MouseState { delta = new Vector2(300, 90) });
+                    InputSystem.Update();
+                    keyboard.MakeCurrent(); mouse.MakeCurrent();
+                    m.HandleInput(.05f);
+                    m.UpdateCamera();
+                }
+                fairy.Teleport(m.FairySpawn);
+                virus.Teleport(origin);
+                Keys(); Keys(Key.W); Keys();
+                Check((MvpActor.Flat(virus.transform.position - origin) - Vector3.forward * m.Settings.virusSpeed * .05f).magnitude < .015f,
+                    $"real Input System WASD ignores mouse delta in 2D (delta={virus.transform.position - origin}, enabled={keyboard.enabled})");
+                var pauseAt = virus.transform.position;
+                Keys(Key.C); Keys(Key.D); Keys();
+                Check(m.Overview && MvpActor.Flat(virus.transform.position - pauseAt).magnitude < .001f,
+                    "overview blocks movement");
+                Keys(Key.C); Keys();
+                Check(m.Playing2D, "C returns to virus 2D");
+                Keys(Key.Tab); Keys();
+                Check(m.FirstPerson && m.Selected == virus && MvpActor.Flat(virus.transform.position - pauseAt).magnitude < .001f,
+                    "Tab changes the same virus to 3D without teleporting");
+                Keys(Key.Tab); Keys();
+                Check(m.Playing2D, "Tab switches back to virus 2D");
+                Keys(Key.T); Keys();
+                Check(m.Selected == fairy && m.Playing2D, "T changes solo team while keeping the personal view");
+                Keys(Key.Tab); Keys();
+                Check(m.Selected == fairy && m.FirstPerson, "the same fairy can switch to 3D");
+                Keys(Key.Tab); Keys(); Keys(Key.T); Keys();
+                Keys(Key.Escape); Keys(Key.W); Keys();
+                Check(m.MenuOpen, "Escape opens settings from 2D");
+                Keys(Key.Escape); Keys();
+                Check(!m.MenuOpen, "Escape resumes 2D");
+
+                var cmd = new ManorInput { X = 1, Z = -1, Yaw = 123, Keys = ActionKey.Open | ActionKey.ScreenAxes };
+                using (var stream = new MemoryStream())
+                {
+                    cmd.Write(new BinaryWriter(stream)); stream.Position = 0;
+                    var remote = ManorInput.Read(new BinaryReader(stream));
+                    Check(remote.WorldMovement == new Vector3(1, 0, -1) && remote.Has(ActionKey.Open),
+                        "LAN roundtrip retains screen axes and actions for either role");
+                    remote.Keys &= ~ActionKey.ScreenAxes;
+                    Check((remote.WorldMovement - Quaternion.Euler(0, 123, 0) * new Vector3(1, 0, -1)).magnitude < .001f,
+                        "3D packet retains camera-relative heading for either role");
+                }
+                var portal = m.Portals.First(p => !p.Active && !p.Sealed);
+                virus.Teleport(portal.Position);
+                Check(m.BeginChannel(virus, portal), "2D virus uses shared portal interaction");
+                var channel = virus.Channel;
+                m.SetView2D(false, false);
+                Check(virus.Channel == channel && virus.Channeling, "view toggle preserves ongoing portal channel");
+                for (int i = 0; i < 200 && virus.Channeling; i++) m.Tick(.05f);
+                Check(portal.Active && !virus.Channeling, "2D portal channel spawns in shared world");
+                m.SetView2D(true, false);
+                virus.BlindRemaining = 2;
+                Check(m.Playing2D && m.FoamOnScreen, "fairy blindness status remains active in 2D");
+                foreach (var name in new[] { "phantom", "fairy", "portal-active", "portal-inactive", "bug", "shampoo", "poison", "furniture/sofa" })
+                    Check(Resources.Load<Texture2D>("Virus2D/" + name) != null, "bundled v28 art: " + name);
+                var sheet = Resources.Load<Texture2D>("Virus2D/phantom");
+                Check(sheet.width == 384 && sheet.height == 1024, "sprite sheet preserves exact 128px frame grid");
+                CheckPresentation(m, Check);
+                CheckFlatFairy(m, keyboard, mouse, Check);
+                CheckFlatVirus(m, keyboard, mouse, Check);
+                report.AppendLine("DIMENSIONS_OK");
+                Debug.Log(report.ToString());
+            }
+            catch (Exception error) { report.AppendLine(error.ToString()); Debug.LogException(error); }
+            finally
+            {
+                if (keyboard != null) InputSystem.RemoveDevice(keyboard);
+                if (mouse != null) InputSystem.RemoveDevice(mouse);
+                InputSystem.settings.backgroundBehavior = oldBackground;
+                InputSystem.settings.editorInputBehaviorInPlayMode = oldInput;
+                if (oldView < 0) PlayerPrefs.DeleteKey("Manor.View2D"); else PlayerPrefs.SetInt("Manor.View2D", oldView);
+                PlayerPrefs.Save();
+                Directory.CreateDirectory("Logs");
+                File.WriteAllText("Logs/Dimensions-validation.txt", report.ToString());
+                m.enabled = true;
+                EditorApplication.isPlaying = false;
+                if (Application.isBatchMode)
+                {
+                    int exitCode = report.ToString().Contains("DIMENSIONS_OK") ? 0 : 1;
+                    EditorApplication.delayCall += () => EditorApplication.Exit(exitCode);
+                }
+            }
+        }
+
+        private static void CheckFlatVirus(MvpMatch m, Keyboard keyboard, Mouse mouse, Action<bool, string> check)
+        {
+            m.BeginRound(4, 1, 1, 5, 4);
+            m.BotsEnabled = false;
+            m.SetView2D(true, false);
+            var virus = m.Selected;
+            var fairy = m.Actors[0];
+            var origin = MvpManor.Point(32.5f, 11.5f);
+            var east = origin + Vector3.right * 3;
+            var scale = Mathf.Min(Screen.width / 1360f, Screen.height / 768f);
+            var pointer = new Vector2(Screen.width / 2f + 3 * MvpHud.FlatZoom * scale, Screen.height / 2f);
+            void Frame(ushort buttons = 0, Key key = Key.None)
+            {
+                InputSystem.QueueStateEvent(keyboard, key == Key.None ? new KeyboardState() : new KeyboardState(key));
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = pointer, buttons = buttons });
+                InputSystem.Update();
+                keyboard.MakeCurrent();
+                mouse.MakeCurrent();
+                m.HandleInput(.05f);
+                m.UpdateCamera();
+            }
+            virus.Teleport(origin);
+            var bug = m.Bugs.Single();
+            bug.Root.transform.position = east;
+            virus.CapturedBugs = 9;
+            Frame();
+            Frame(1);
+            check(m.Bugs.Count == 0 && virus.CapturedBugs == 0 && virus.Bombs == 1,
+                "stationary 2D virus aims at the cursor and captures its tenth bug");
+            fairy.Teleport(east);
+            Frame();
+            Frame(1);
+            check(fairy.CleanseBlocked && virus.Bombs == 1, "2D left click still blocks fairy cleansing");
+            Frame(0, Key.W);
+            check(virus.transform.position.z > origin.z && Mathf.Abs(virus.transform.position.x - origin.x) < .02f &&
+                Mathf.Abs(Mathf.DeltaAngle(virus.transform.eulerAngles.y, 90)) < 1 && virus.Bombs == 1,
+                "2D virus moves north and aims east without spending a bomb");
+            virus.Teleport(origin);
+            Frame();
+            Frame(2);
+            check(virus.Bombs == 0 && fairy.Alive, "2D right click spends one bomb");
+            Frame(0, Key.Tab);
+            for (int i = 0; i < 5; i++) m.Tick(.05f);
+            check(m.FirstPerson && !fairy.Alive && m.Grid.InfectionScore > 0,
+                "bubble in flight survives switching to 3D and hits its original target");
+            Frame();
+            Frame(0, Key.Tab);
+            virus.Bombs = 2;
+            Frame(0, Key.R);
+            Frame(0, Key.R);
+            check(m.Playing2D && virus.Bombs == 1, "holding R in 2D throws once");
+        }
+
+        private static void CheckFlatFairy(MvpMatch m, Keyboard keyboard, Mouse mouse, Action<bool, string> check)
+        {
+            var fairy = m.Actors[0];
+            m.Select(fairy); m.SetView2D(true, false); m.MenuOpen = false;
+            var origin = MvpManor.Point(32.5f, 11.5f);
+            fairy.Teleport(origin); fairy.Energy = 100; fairy.SkillRemaining = 0;
+            var scale = Mathf.Min(Screen.width / 1360f, Screen.height / 768f);
+            var pointer = new Vector2(Screen.width / 2f + 3 * MvpHud.FlatZoom * scale, Screen.height / 2f);
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W));
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = pointer, buttons = 2 });
+            InputSystem.Update(); keyboard.MakeCurrent(); mouse.MakeCurrent();
+            m.HandleInput(.05f);
+            check(fairy.transform.position.z > origin.z && Mathf.Abs(fairy.transform.position.x - origin.x) < .02f &&
+                Mathf.Abs(Mathf.DeltaAngle(fairy.transform.eulerAngles.y, 90)) < 1,
+                "2D fairy moves north while independently aiming east at the cursor");
+            check(m.Spraying && fairy.Energy < 100, "2D fairy right click uses the original cleansing pump");
+            var localWater = m.EffectWater(fairy);
+            check(localWater.Visible && Vector3.Distance(localWater.Origin, fairy.transform.position) < .6f,
+                "2D spray starts at the moving fairy instead of the overhead camera");
+            float charge = m.PumpFraction, energy = fairy.Energy;
+            m.SetView2D(false, false);
+            check(m.Spraying && m.PumpFraction == charge && fairy.Energy == energy && m.Selected == fairy,
+                "view switch preserves pump charge, energy and actor identity");
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            InputSystem.QueueStateEvent(mouse, new MouseState());
+            InputSystem.Update();
+        }
+
+        private static object Member(object target, string name) => target.GetType()
+            .GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(target)
+            ?? target.GetType().GetProperty(name, BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(target);
+
+        private static object Call(object target, string name, params object[] args) => target.GetType()
+            .GetMethods(BindingFlags.Instance | BindingFlags.NonPublic)
+            .Single(method => method.Name == name && method.GetParameters().Length == args.Length).Invoke(target, args);
+
+        private static void CheckPresentation(MvpMatch m, Action<bool, string> check)
+        {
+            string settings = JsonUtility.ToJson(m.Settings);
+            var hud = m.GetComponent<MvpHud>();
+            if (Member(hud, "virusFloor") == null) Call(hud, "PrepareVirusMap");
+            var props = (IList)Member(hud, "virusProps");
+            var furniture = UnityEngine.Object.FindObjectsByType<Transform>()
+                .Single(t => t.name == "Furniture");
+            var source = furniture.Cast<Transform>().SelectMany(room => room.Cast<Transform>())
+                .Where(t => t.GetComponentsInChildren<MeshRenderer>().Length > 0).ToArray();
+            check(props.Count == source.Length, "2D includes every 3D furniture model and non-colliding decoration");
+            foreach (string name in new[] { "pottedplant", "ruground", "toilet", "books", "laptop", "washer" })
+                check(props.Cast<object>().Any(p => (string)p.GetType().GetField("Name").GetValue(p) == name),
+                    "original furniture retained: " + name);
+
+            var virus = m.Actors.First(a => a.IsVirus);
+            var origin = MvpManor.Point(32.5f, 11.5f);
+            m.Practice = true;
+            m.MenuOpen = false;
+            m.Select(virus);
+            m.SetView2D(true, false);
+            foreach (var fairy in m.Actors.Where(a => !a.IsVirus))
+            {
+                fairy.Teleport(origin);
+                fairy.SkillRemaining = 0; fairy.Energy = 100;
+                virus.RespawnRemaining = virus.BlindRemaining = virus.SlowRemaining = 0;
+                virus.Hits = 0; virus.Teleport(origin + Vector3.forward * 2);
+                check(m.UseSkill(fairy, virus.transform.position), "3D skill usable while viewing 2D: " + fairy.Role);
+                check(Mathf.Abs(fairy.Energy - (100 - m.Settings.skillCost)) < .001f &&
+                    fairy.SkillRemaining == m.Settings.skillCooldown, "original skill cost and cooldown: " + fairy.Role);
+                check(fairy.Role == 0 ? virus.BlindRemaining == m.Settings.statusDuration :
+                    fairy.Role == 1 ? virus.SlowRemaining == m.Settings.statusDuration && fairy.BoostRemaining > 0 :
+                    fairy.Role == 2 ? virus.Hits == 2 : !virus.Alive, "original skill outcome: " + fairy.Role);
+            }
+            m.Tick(.5f);
+            check(!(bool)Member(Member(m, "EffectShampoo"), "Visible") && !((LineRenderer)Member(m, "EffectBeam")).enabled &&
+                ((IList)Member(m, "effects")).Count == 0, "shared skill effects expire with the simulation");
+
+            var shampoo = m.Actors[0];
+            shampoo.Teleport(origin); shampoo.SkillRemaining = 0; shampoo.Energy = 100;
+            virus.RespawnRemaining = virus.BlindRemaining = 0; virus.Hits = 0;
+            virus.Teleport(origin + Vector3.forward * 3);
+            var obstacle = new GameObject("Dimension validation obstacle");
+            try
+            {
+                obstacle.layer = 8;
+                obstacle.transform.position = origin + Vector3.forward * 1.5f + Vector3.up;
+                var box = obstacle.AddComponent<BoxCollider>(); box.size = new Vector3(8, 2, .3f);
+                Physics.SyncTransforms();
+                m.UseSkill(shampoo, virus.transform.position);
+                m.Tick(.18f);
+                var burst = Member(m, "EffectShampoo");
+                var drops = (Transform[])Member(burst, "drops");
+                check(virus.Hits == 0 && virus.BlindRemaining == 0 && drops.All(t => t.position.z < box.bounds.min.z),
+                    "wall blocks skill hit and the same bubble positions rendered in 2D");
+                var ray = new Ray(origin + Vector3.up * .5f, Vector3.forward);
+                Call(m, "Pump", shampoo, true, true, ray, .05f, false);
+                var pump = Member(shampoo, "Pump");
+                var water = (MvpSpray)pump.GetType().GetField("RemoteWater").GetValue(pump);
+                check(water != null && (bool)Member(water, "Visible") && water.Contacts.All(p => p.z <= box.bounds.min.z + .01f),
+                    "2D water uses the actual wall-clipped spray contacts");
+                Call(m, "ShowEffect", Enum.ToObject(typeof(MvpMatch).Assembly.GetType("ShampooFairy.Mvp.LanFx"), 0),
+                    0, Vector3.forward, (Color32)Color.white);
+                check((bool)Member(burst, "Visible"), "received LAN shampoo effect reaches shared presentation");
+                Call(m, "StopPump", shampoo);
+                check(!(bool)Member(water, "Visible"), "stopping pump hides 2D water immediately");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(obstacle); }
+            check(JsonUtility.ToJson(m.Settings) == settings, "2D presentation never changes the original settings asset");
+        }
+
+        private static void StageEffects(MvpMatch m)
+        {
+            m.BotsEnabled = false;
+            var origin = MvpManor.Point(32.5f, 11.5f);
+            m.Selected.Teleport(origin);
+            for (int i = 0; i < 4; i++)
+            {
+                var fairy = m.Actors.First(a => !a.IsVirus && a.Role == i);
+                fairy.Teleport(origin + new Vector3(-5 + i * 3, 0, 3));
+                fairy.Energy = 100; fairy.SkillRemaining = 0;
+                m.UseSkill(fairy, fairy.transform.position + Vector3.back * m.Settings.skillRange);
+            }
+            m.Selected.BlindRemaining = m.Selected.RespawnRemaining = m.Selected.SlowRemaining = 0;
+            m.Selected.Hits = 1; m.Selected.Teleport(origin);
+            m.Tick(.16f);
+            var rinse = m.Actors.First(a => !a.IsVirus && a.Role == 1);
+            Call(m, "Pump", rinse, true, true, new Ray(rinse.transform.position + Vector3.up * .5f, Vector3.back), .05f, false);
+            var bleach = m.Actors.First(a => !a.IsVirus && a.Role == 3);
+            bleach.SkillRemaining = 0;
+            m.UseSkill(bleach, bleach.transform.position + Vector3.back * 5);
+            // Keep the observer alive in this frozen presentation demo.
+            m.Selected.RespawnRemaining = m.Selected.BlindRemaining = 0;
+            m.Selected.Hits = 1;
+            m.Selected.Teleport(origin);
+            EditorApplication.isPaused = true;
+        }
+    }
+}
