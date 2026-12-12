@@ -1,5 +1,9 @@
 Shader "Shampoo Fairy/Lens Foam"
 {
+    Properties
+    {
+        _Suds ("Illustrated shampoo", 2D) = "white" {}
+    }
     SubShader
     {
         Tags { "Queue"="Overlay" "RenderType"="Transparent" "RenderPipeline"="UniversalPipeline" }
@@ -11,55 +15,65 @@ Shader "Shampoo Fairy/Lens Foam"
             #pragma vertex Vert
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            TEXTURE2D(_Suds); SAMPLER(sampler_Suds);
 
             CBUFFER_START(UnityPerMaterial)
                 float _Age;
-                float _Remaining;
+                float _Spread;
             CBUFFER_END
 
-            struct Bubble
+            struct Varyings
             {
                 float4 clipPos : SV_POSITION;
-                float3 local : TEXCOORD0;
-                float opacity : TEXCOORD1;
+                float2 uv : TEXCOORD0;
             };
 
-            Bubble Vert(float3 centre : POSITION, float3 corner : TEXCOORD0)
+            Varyings Vert(float3 vertex : POSITION)
             {
-                float seed = corner.z;
-                float phase = seed * 18.85;
-                float t = _Age * (1.1 + seed);
-                // An immediate splash, a brief bounce, then individual bubbles pop.
-                float life = smoothstep(0, .46, _Remaining - .53 * seed);
-                float swell = 1 + .09 * sin(_Age * 23) * exp(-9 * _Age) + .025 * sin(t + phase);
-                float2 drift = float2(sin(t + phase), cos(1.2 * t + phase)) * .011;
-                float2 pos = centre.xy + drift + corner.xy * centre.z * swell * life;
-                Bubble o;
-                o.clipPos = float4(2 * pos * float2(_ScreenParams.y / _ScreenParams.x, _ProjectionParams.x), .5, 1);
-                o.local = corner;
-                o.opacity = saturate(life * 3);
+                Varyings o;
+                o.clipPos = float4(vertex.xy * float2(1, _ProjectionParams.x), .5, 1);
+                o.uv = vertex.xy * .5;
                 return o;
             }
 
-            half4 Frag(Bubble i) : SV_Target
+            // Disturb only the advancing front, never the painted contours underneath.
+            float2 froth(float2 p)
             {
-                float2 p = i.local.xy;
-                float r = length(p);
-                float aa = max(.003, fwidth(r));
-                float mask = 1 - smoothstep(1 - aa, 1, r);
-                float depth = sqrt(saturate(1 - r * r));
-                float light = saturate(.47 + .48 * p.y - .23 * p.x + .23 * depth);
-                half3 shade = lerp(half3(.29, .66, .91), half3(.49, .49, .91), i.local.z);
-                half3 col = lerp(shade, half3(.81, 1, .98), light);
-                // Pearly lower rim, a soft curved reflection, and a pinpoint of light.
-                col = lerp(col, half3(.98, .81, 1), smoothstep(.67, .92, r) * saturate(-p.y) * .67);
-                col = lerp(col, 1, smoothstep(.89, .99, r) * .86);
-                float2 q = float2(p.x * .8 + p.y * .6, p.y * .8 - p.x * .6);
-                float arc = length(float2(q.x * .32, q.y - .74 + .65 * q.x * q.x));
-                float glint = 1 - smoothstep(.077, .102 + aa, arc);
-                glint += 1 - smoothstep(.054, .066 + aa, distance(q, float2(.42, .62)));
-                col = lerp(col, 1, saturate(glint));
-                return half4(col, mask * i.opacity);
+                return sin(p.yx * float2(23, 27) + sin(p * 17)) * .024
+                    + sin(p.yx * 46 + p * 11) * .009;
+            }
+
+            float arrival(float2 p)
+            {
+                p += froth(p);
+                float d = length(p - float2(-.43, .16)) - .102;
+                d = min(d, length(p - float2( .32,-.13)) - .080);
+                d = min(d, length(p - float2( .56, .20)) - .018);
+                d = min(d, length(p - float2(-.25,-.25)) + .028);
+                d = min(d, length(p - float2( .00, .07)) + .091);
+                d = min(d, length(p - float2(-.72,-.15)) + .125);
+                d = min(d, length(p - float2( .71,-.30)) + .162);
+                return d;
+            }
+
+            half4 Frag(Varyings i) : SV_Target
+            {
+                // Cover the reticle while preserving the gaps in the outer silhouette.
+                float aspect = _ScreenParams.x / _ScreenParams.y;
+                float2 fit = clamp(float2(aspect / 1.7778, 1.7778 / aspect), .82, 1);
+                half4 suds = SAMPLE_TEXTURE2D(_Suds, sampler_Suds, .5 + i.uv * fit * .89);
+                if (_Spread < .70)
+                {
+                    float d = _Spread - arrival(i.uv * float2(1.68, 1));
+                    float aa = max(.001, fwidth(d));
+                    suds.a *= smoothstep(-aa, aa, d);
+                    half3 rim = lerp(half3(.085,.20,.40), half3(.36,.94,.95), smoothstep(.003,.006,d));
+                    suds.rgb = lerp(rim, suds.rgb, smoothstep(.009,.021,d));
+                }
+                // A glint moves across iridescent bubbles while the lather is stuck.
+                float gleam = saturate(1 - abs(frac(i.uv.x + .42 * i.uv.y - _Age * .48) - .5) * 26);
+                suds.rgb += .28 * gleam * gleam * saturate((suds.b - suds.r) * 2);
+                return suds;
             }
             ENDHLSL
         }

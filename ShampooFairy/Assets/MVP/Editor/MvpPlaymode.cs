@@ -366,8 +366,6 @@ namespace ShampooFairy.Mvp.Editor
             m.ViewCamera.aspect = 1.6f;
             m.UpdateCamera();
             Require(m.FoamOnScreen, "shampoo blocks the hit player's vision during opening");
-            Color32[] full = null, held = null, clearing = null, clear = null;
-            Capture(m.ViewCamera, "Manor-foam", tex => full = tex.GetPixels32());
             m.Select(fairy);
             m.UpdateCamera();
             Require(!m.FoamOnScreen, "switching to an unaffected player clears the lens");
@@ -377,6 +375,16 @@ namespace ShampooFairy.Mvp.Editor
             Require(m.Overview && m.FoamOnScreen, "overview cannot bypass shampoo foam");
             Input();
             Input(Key.C);
+            // Keep the camera pose identical through the splash, hold and release.
+            Color32[] first = null, spreading = null, full = null, held = null, clearing = null, clear = null;
+            m.UpdateCamera();
+            Capture(m.ViewCamera, "Manor-foam-start", tex => first = tex.GetPixels32());
+            virus.Timers(.18f);
+            m.UpdateCamera();
+            Capture(m.ViewCamera, "Manor-foam-spread", tex => spreading = tex.GetPixels32());
+            virus.Timers(.50f);
+            m.UpdateCamera();
+            Capture(m.ViewCamera, "Manor-foam", tex => full = tex.GetPixels32());
             virus.Timers(virus.BlindRemaining * .7f);
             m.UpdateCamera();
             Capture(m.ViewCamera, "Manor-held", tex => held = tex.GetPixels32());
@@ -385,21 +393,37 @@ namespace ShampooFairy.Mvp.Editor
             Capture(m.ViewCamera, "Manor-clearing", tex => clearing = tex.GetPixels32());
             virus.Timers(.33f);
             m.UpdateCamera();
-            Capture(m.ViewCamera, "Manor-clear", tex => clear = tex.GetPixels32());
+            int width = 0, height = 0;
+            Capture(m.ViewCamera, "Manor-clear", tex => {
+                width = tex.width;
+                height = tex.height;
+                clear = tex.GetPixels32();
+            });
             m.ViewCamera.ResetAspect();
-            float Covered(Color32[] shot)
+            float Covered(Color32[] shot, bool centerOnly = false)
             {
-                int changed = 0;
+                int changed = 0, samples = 0;
                 for (int i = 0; i < clear.Length; i++)
+                {
+                    if (centerOnly && (Mathf.Abs(i % width - width / 2) > width / 4 ||
+                                       Mathf.Abs(i / width - height / 2) > height / 4)) continue;
+                    samples++;
                     if (Mathf.Abs(clear[i].r - shot[i].r) + Mathf.Abs(clear[i].g - shot[i].g)
                         + Mathf.Abs(clear[i].b - shot[i].b) > 30) changed++;
-                return (float)changed / clear.Length;
+                }
+                return (float)changed / samples;
             }
+            var opening = Covered(first);
+            var building = Covered(spreading);
             var covered = Covered(full);
             var sustained = Covered(held);
             var fading = Covered(clearing);
-            Require(covered > .9f, $"lens foam covers {covered:P1} of the game view");
-            Require(sustained > .9f, $"coverage stays high ({sustained:P1}) late in the effect");
+            Require(opening > .005f && opening < .25f && building > opening + .12f && covered > building + .12f,
+                $"separate shampoo splats spread in stages ({opening:P1}, {building:P1}, {covered:P1})");
+            Require(covered > .78f && covered < .97f && Covered(full, true) > .96f,
+                $"shampoo obscures the center with peripheral gaps ({covered:P1} overall)");
+            Require(sustained > .78f && sustained < .97f && Covered(held, true) > .96f,
+                $"coverage stays high ({sustained:P1}) late in the effect");
             Require(fading > .02f && fading < covered - .1f && !m.FoamOnScreen,
                 $"suds pop before expiry ({fading:P1} left) and clear on time");
         }
