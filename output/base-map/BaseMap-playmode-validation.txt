@@ -1,0 +1,7 @@
+BASE_MAP_PLAYMODE_OK
+Production keyboard path W / D / Tab / R, selection exclusivity and reset: PASS
+30/60/120 FPS movement and normalized diagonal speed: PASS
+Outer wall, partition and diagonal wall sliding: PASS
+Sofa, coffee table and bed collisions; no furniture climbing: PASS
+All four doorways, both clearance lanes: PASS
+Actual CharacterController traversal: central route out, kitchen bypass back: PASS

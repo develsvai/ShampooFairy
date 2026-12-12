@@ -1,0 +1,346 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using static ShampooFairy.Mvp.MvpActor;
+
+namespace ShampooFairy.Mvp
+{
+    public sealed partial class MvpMatch
+    {
+        public GameObject Interior;
+        public bool FirstPerson => !Overview && Selected != null;
+        public bool TargetingBug { get; private set; }
+        public bool FoamOnScreen => Running && !RoundOver && Selected != null && Selected.Alive && Selected.BlindRemaining > 0;
+        private MvpFoam foam;
+        public bool Captured => Cursor.lockState == CursorLockMode.Locked;
+
+        public float MouseSensitivity { get; set; }
+        public float ActorTop(MvpActor actor) => actor.IsVirus ? .74f : .55f;
+        public float PortalTop => .76f;
+        private const float PortalScale = .29f;
+        private float CreatureScale => FirstPerson ? .50f : 2.1f;
+        private const float BugScale = .90f;
+        private const float BugCenter = .255f;
+        private float yaw, pitch;
+        private bool wantsCursorLock;
+        private uint lastLookUpdate = uint.MaxValue;
+        private int settlingLookUpdates;
+        private Vector2Int lookWindow;
+
+        // The two ranks leave a clear sightline through the bathroom door.
+        private static Vector3 FairySlot(int i)
+        {
+            var lateral = new[] {0, -1.5f, 1.5f, -1.5f, -3, -1.5f, -3, -3};
+            var distance = new[] {0, -1.5f, -3, -4.5f, 0, 0, -3, -1.5f};
+            return new Vector3(distance[i], 0, lateral[i]);
+        }
+
+        private void SyncPointer()
+        {
+            if (Application.isBatchMode) return;
+            if (MenuOpen || RoundOver || !Application.isFocused || (Lan != null && !Multiplayer && Lan.Stage != LanStage.Solo)) wantsCursorLock = false;
+            var shouldLock = Running && wantsCursorLock;
+            if (shouldLock != Captured)
+            {
+                Cursor.lockState = shouldLock ? CursorLockMode.Locked : CursorLockMode.None;
+                ResetMouseLook();
+            }
+            if (Cursor.visible == shouldLock) Cursor.visible = !shouldLock;
+        }
+
+        private void OnApplicationFocus(bool focus)
+        {
+            if (Application.isBatchMode) return;
+            ResetMouseLook();
+            SuspendMovement();
+            if (focus) return;
+            StopPump();
+            wantsCursorLock = false;
+            SyncPointer();
+        }
+
+        private void OnDisable()
+        {
+            if (Application.isBatchMode) return;
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+
+        // Suppress only the physical keys held across a pause. Another direction,
+        // including the matching arrow key, must be usable immediately.
+        private readonly HashSet<Key> suspended = new();
+        internal Vector3 MoveInput { get; private set; }
+        private static readonly Key[] MoveKeys =
+        {
+            Key.W, Key.A, Key.S, Key.D, Key.UpArrow, Key.LeftArrow, Key.DownArrow, Key.RightArrow
+        };
+
+        private void SuspendMovement()
+        {
+            MoveInput = Vector3.zero;
+            suspended.Clear();
+            var k = Keyboard.current;
+            if (k == null) return;
+            foreach (var key in MoveKeys)
+                if (k[key].isPressed) suspended.Add(key);
+        }
+
+        private Vector3 ReadMovement(Keyboard k)
+        {
+            if (k == null) return Vector3.zero;
+            bool Down(Key key)
+            {
+                var button = k[key];
+                if (!button.isPressed || button.wasReleasedThisFrame) suspended.Remove(key);
+                return button.isPressed && !suspended.Contains(key);
+            }
+            // Evaluate both bindings even if one is down, to observe every release.
+            int right = (Down(Key.D) | Down(Key.RightArrow)) ? 1 : 0;
+            int left = (Down(Key.A) | Down(Key.LeftArrow)) ? 1 : 0;
+            int forward = (Down(Key.W) | Down(Key.UpArrow)) ? 1 : 0;
+            int back = (Down(Key.S) | Down(Key.DownArrow)) ? 1 : 0;
+            return new Vector3(right - left, 0, forward - back);
+        }
+
+        private bool TryReadControls(float dt, bool solo, out ManorInput input)
+        {
+            input = new ManorInput { Yaw = yaw, Pitch = pitch };
+            var k = Keyboard.current;
+            bool shortcut = k != null && (k.leftMetaKey.isPressed || k.rightMetaKey.isPressed || k.altKey.isPressed);
+            if (!Running || Selected == null || (!Application.isBatchMode && !Application.isFocused) || shortcut)
+            {
+                SuspendMovement();
+                return false;
+            }
+            if (k != null && k.escapeKey.wasPressedThisFrame && (solo || !RoundOver))
+            {
+                if (MenuOpen) ResumePlay();
+                else { MenuOpen = true; wantsCursorLock = false; ResetMouseLook(); }
+            }
+            if (MenuOpen || RoundOver)
+            {
+                SuspendMovement();
+                return false;
+            }
+            if (k != null && solo)
+            {
+                if (k.tabKey.wasPressedThisFrame)
+                    Select(Selected.IsVirus ? lastFairy : lastVirus);
+                for (var i = 0; i < 4; i++)
+                    if (k[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) Select(Actors[i]);
+                if (k.bKey.wasPressedThisFrame)
+                {
+                    BotsEnabled = !BotsEnabled;
+                    Message(BotsEnabled ? "봇이 다시 움직입니다" : "봇 정지 · 감염체는 계속 움직입니다");
+                }
+            }
+            if (k != null && k.cKey.wasPressedThisFrame) Overview = !Overview;
+            if (Overview || !Selected.Alive)
+            {
+                SuspendMovement();
+                return false;
+            }
+            MoveInput = ReadMovement(k);
+            input = SampleInput(MoveInput, k, Mouse.current, dt);
+            return true;
+        }
+
+        // Recentring the OS cursor on capture can produce motion on both the
+        // capture update and the following one. Do not integrate those deltas.
+        private void ResetMouseLook() => settlingLookUpdates = 2;
+
+        private void ReadMouseLook(Mouse mouse, float dt)
+        {
+            // Mouse.delta is the sum for one Input System update, not a velocity.
+            uint update = InputState.updateCount;
+            if (update == lastLookUpdate) return;
+            lastLookUpdate = update;
+            if (!Application.isBatchMode)
+            {
+                var size = new Vector2Int(Screen.width, Screen.height);
+                if (lookWindow != size) { lookWindow = size; ResetMouseLook(); }
+                if (!Captured || !wantsCursorLock || !Application.isFocused) return;
+            }
+            if (settlingLookUpdates > 0) { settlingLookUpdates--; return; }
+            if (mouse == null || !mouse.wasUpdatedThisFrame) return;
+
+            var degrees = mouse.delta.ReadValue() * MouseSensitivity;
+            // Drop impossible jumps and invalid samples before they can poison the
+            // camera or a LAN packet. Keep normal motion 1:1, with no queued drift.
+            if (!(Mathf.Abs(degrees.x) <= 180.01f && Mathf.Abs(degrees.y) <= 180.01f)) return;
+            float largest = Mathf.Max(Mathf.Abs(degrees.x), Mathf.Abs(degrees.y));
+            float limit = Mathf.Clamp(3600f * dt, 24, 180);
+            if (largest > limit) degrees *= limit / largest;
+            yaw = Mathf.Repeat(yaw + degrees.x, 360f);
+            pitch = Mathf.Clamp(pitch - degrees.y, -79f, 82f);
+        }
+
+        private ManorInput SampleInput(Vector3 input, Keyboard k, Mouse mouse, float dt)
+        {
+            bool jump = k != null && k.spaceKey.wasPressedThisFrame;
+            bool left = mouse != null && mouse.leftButton.wasPressedThisFrame;
+            bool sprayHeld = (mouse != null && mouse.rightButton.isPressed) ||
+                (k != null && (k.enterKey.isPressed || k.numpadEnterKey.isPressed));
+            bool sprayPressed = (mouse != null && mouse.rightButton.wasPressedThisFrame) ||
+                (k != null && (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame));
+            if (jump || left || sprayHeld || sprayPressed || input != Vector3.zero || (k != null &&
+                (k.qKey.isPressed || k.eKey.isPressed || k.fKey.isPressed))) wantsCursorLock = true;
+            ReadMouseLook(mouse, dt);
+            var cmd = new ManorInput { X = input.x, Z = input.z, Yaw = yaw, Pitch = pitch };
+            if (jump) cmd.Keys |= ActionKey.Jump;
+            if (left && (Captured || Application.isBatchMode)) cmd.Keys |= ActionKey.Attack;
+            if (sprayHeld) cmd.Keys |= ActionKey.Hold;
+            if (sprayPressed) cmd.Keys |= ActionKey.Press;
+            if (k != null && k.qKey.wasPressedThisFrame) cmd.Keys |= ActionKey.Skill;
+            if (k != null && k.eKey.wasPressedThisFrame) cmd.Keys |= ActionKey.Open;
+            if (k != null && k.fKey.wasPressedThisFrame) cmd.Keys |= ActionKey.Create;
+            return cmd;
+        }
+
+        // Local and remote players use the same collision, aiming and skill checks on the host.
+        internal void DriveActor(MvpActor actor, ManorInput cmd, float dt, bool predict, Vector3? movement = null)
+        {
+            if (!actor.Alive) { StopPump(actor); return; }
+            bool local = actor == Selected;
+            if (local) { yaw = cmd.Yaw; pitch = cmd.Pitch; }
+            var facing = Quaternion.Euler(0, cmd.Yaw, 0);
+            if (cmd.Has(ActionKey.Jump)) actor.Jump(Settings.jumpHeight);
+            actor.Move(movement ?? (facing * new Vector3(cmd.X, 0, cmd.Z)), dt, Settings, false);
+            actor.transform.rotation = facing;
+            actor.LookPitch = cmd.Pitch;
+            var ray = SightRay(actor);
+            if (local)
+            {
+                PlaceEyes();
+                AimingAtFloor = TraceSpray(ray, out var end);
+                Aim = end;
+            }
+            var bug = actor.IsVirus ? null : InSight(actor, ray);
+            if (local) TargetingBug = bug != null;
+            Pump(actor, cmd.Has(ActionKey.Hold), cmd.Has(ActionKey.Press), ray, dt, predict);
+            if (predict || actor.Channeling) return;
+            if (cmd.Has(ActionKey.Attack))
+            {
+                if (bug != null) AttackBug(actor, bug);
+                else if (actor.IsVirus || actor.Role == 3) BeginChannel(actor, ActionPortal(actor));
+                else Tell(actor, "감염체에 조준점을 맞추고 클릭하세요");
+            }
+            if (cmd.Has(ActionKey.Skill)) UseSkill(actor, ray.GetPoint(Settings.skillRange));
+            if (cmd.Has(ActionKey.Open)) BeginChannel(actor, ActionPortal(actor));
+            if (cmd.Has(ActionKey.Create) && actor.IsVirus) TryCreatePortal(actor);
+            actor.transform.rotation = facing;
+        }
+
+        private static Ray SightRay(MvpActor actor) => new Ray(
+            actor.transform.position + Vector3.up * (actor.IsVirus ? .53f : .48f),
+            actor.transform.rotation * Quaternion.Euler(actor.LookPitch, 0, 0) * Vector3.forward);
+
+        // Prefer the closest match to the reticle, not the first creature along the ray.
+        // A short grace window compensates for the bug moving while the player clicks.
+        private Bug InSight(MvpActor actor, Ray ray)
+        {
+            Bug choice = null;
+            float best = float.PositiveInfinity;
+            foreach (var bug in Bugs)
+            {
+                Vector3 delta = bug.Position + Vector3.up * BugCenter - ray.origin;
+                float along = Vector3.Dot(delta,ray.direction);
+                if (along <= 0 || Flat(delta).sqrMagnitude > Settings.attackRange * Settings.attackRange) continue;
+                float miss = (delta - ray.direction * along).magnitude;
+                float tolerance = .26f + .085f * along;
+                bool assisted = miss > tolerance;
+                if (assisted && (actor.LastTarget != bug || Elapsed - actor.TargetTime > .115f ||
+                    miss > tolerance + Mathf.Min(.45f, along * .14f))) continue;
+                float score = miss / tolerance + along * .002f;
+                if (score >= best || !Grid.LineClear(actor.transform.position, bug.Position) ||
+                    Physics.Linecast(ray.origin, ray.origin + delta, MvpGrid.ObstacleMask, QueryTriggerInteraction.Ignore)) continue;
+                choice = bug;
+                best = score;
+            }
+            actor.LastTarget = choice;
+            if (choice != null && best <= 1) actor.TargetTime = Elapsed;
+            return choice;
+        }
+
+        private void PlaceEyes()
+        {
+            var eye = Selected.transform.position + Vector3.up * (Selected.IsVirus ? .53f : .48f);
+            ViewCamera.transform.SetPositionAndRotation(eye, Quaternion.Euler(pitch,yaw,0));
+        }
+
+        private void SizeBug(Bug bug)
+        {
+            // Shrink the body around the reticle height, leaving click assistance unchanged.
+            bug.Visual.localScale = Vector3.one * (CreatureScale * BugScale);
+            bug.Visual.localPosition = Vector3.up * (FirstPerson ? Mathf.Lerp(BugCenter, .09f, BugScale) : .09f);
+        }
+
+        // Labels and portal entrances face -Z in the supplied prefabs. Keep the base level.
+        private Quaternion FaceViewer(Vector3 position)
+        {
+            if (!FirstPerson) return Quaternion.identity;
+            var away = Flat(position - Selected.transform.position);
+            return away.sqrMagnitude > .001f ? Quaternion.LookRotation(away) : Quaternion.identity;
+        }
+
+        public void UpdateCamera()
+        {
+            if (Interior && Interior.activeSelf != FirstPerson) Interior.SetActive(FirstPerson);
+            ViewCamera.orthographic = !FirstPerson;
+            if (FirstPerson)
+            {
+                ViewCamera.nearClipPlane = .03f;
+                ViewCamera.fieldOfView = 70;
+                PlaceEyes();
+            }
+            else
+            {
+                var offset = new Vector3(0,40,-28);
+                ViewCamera.transform.SetPositionAndRotation(offset,Quaternion.LookRotation(-offset));
+                ViewCamera.orthographicSize = Mathf.Max(34f, (MvpGrid.HalfWidth + 2f) / ViewCamera.aspect);
+            }
+            if (Selected != null)
+            {
+                Selected.Visual.gameObject.SetActive(Selected.Alive && Overview);
+                Selected.Selection.gameObject.SetActive(Selected.Alive && Overview);
+            }
+            foreach (var other in Actors)
+            {
+                if (other.IsVirus)
+                {
+                    other.Visual.localScale = Vector3.one * CreatureScale;
+                    other.Visual.localPosition = FirstPerson ? Vector3.up * .125f : Vector3.zero;
+                }
+                else
+                {
+                    other.Visual.localScale = Vector3.one * (FirstPerson ? .10f : 1f);
+                    other.Visual.localPosition = FirstPerson ? Vector3.up * (.265f + .023f * Mathf.Sin(Elapsed * 4 + other.Role)) : Vector3.zero;
+                }
+                if (other == Selected || !other.Alive) continue;
+                bool visible = !FirstPerson || (other.transform.position - Selected.transform.position).sqrMagnitude > .06f;
+                if (other.Visual.gameObject.activeSelf != visible) other.Visual.gameObject.SetActive(visible);
+            }
+            foreach (var bug in Bugs) SizeBug(bug);
+            foreach (var item in Pickups)
+            {
+                item.Root.transform.localScale = Vector3.one * (FirstPerson ? .215f : 1f);
+                item.Root.transform.rotation = FaceViewer(item.Position);
+            }
+            foreach (var portal in Portals)
+            {
+                portal.Root.transform.localScale = Vector3.one * (FirstPerson ? PortalScale : .8f);
+                // Hide the solid doorway when standing inside it. The floor marker stays visible.
+                bool inside = FirstPerson && Flat(Selected.transform.position - portal.Position).sqrMagnitude < .18f;
+                portal.Entrance.gameObject.SetActive(!portal.Sealed && !inside);
+                portal.Entrance.rotation = FaceViewer(portal.Position);
+            }
+            if (FoamOnScreen)
+            {
+                if (!foam) foam = MvpFoam.Create(transform);
+                foam.Cover(ViewCamera, Selected.BlindRemaining, Settings.statusDuration);
+            }
+            else if (foam && foam.gameObject.activeSelf) foam.gameObject.SetActive(false);
+        }
+    }
+}

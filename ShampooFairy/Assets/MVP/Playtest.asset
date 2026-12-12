@@ -1,0 +1,50 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a0d27153ca32f4384b29ffaf0087c938, type: 3}
+  m_Name: Playtest
+  m_EditorClassIdentifier: Assembly-CSharp::ShampooFairy.Mvp.MvpSettings
+  roundDuration: 180
+  targetRatio: 0.35
+  mouseSensitivity: 0.325
+  fairySpeed: 8
+  virusSpeed: 14
+  jumpHeight: 0.95
+  portalChannelSeconds: 10
+  portalPauseSeconds: 20
+  respawnSeconds: 30
+  infectionInterval: 1
+  bugSpeed: 4.8
+  spawnInterval: 4
+  maxBugs: 70
+  pumpDuration: 0.85
+  pumpEnergyPerSecond: 5
+  splashRadius: 0.6
+  sprayHalfAngle: 36
+  cleanRange: 5
+  attackRange: 6
+  sealSeconds: 3
+  skillCost: 20
+  skillCooldown: 5
+  skillRange: 7
+  statusDuration: 4
+  portalReach: 3
+  portalSpacing: 5
+  cleanseCost: 0.5
+  botReaction: 0.85
+  pickupRespawn: 18
+  virusHitsToSuppress: 3
+  phantom: {fileID: 100000, guid: 0042a695f3ef67ce2f11257bff891903, type: 3}
+  fuzzy: {fileID: 100000, guid: 9bec5d35d661fb5a823febe33ab9cbf5, type: 3}
+  shampoo: {fileID: 100000, guid: 59f0c6407f0dbfd7af7620056252a765, type: 3}
+  poisonVial: {fileID: 100000, guid: 6450103c314a05d19747f26481792c2d, type: 3}
+  portalActive: {fileID: 100000, guid: 5aae1842e9d2b3400179c39cb146e430, type: 3}
+  portalInactive: {fileID: 100000, guid: cb6f7af1c2809c13d96b3ed751130855, type: 3}

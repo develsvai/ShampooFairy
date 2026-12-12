@@ -1,0 +1,53 @@
+<div id="shampoo-base-map">
+  <style>
+    #shampoo-base-map { color: var(--foreground); }
+    #shampoo-base-map .map { position: relative; height: 360px; }
+    #shampoo-base-map .plan { width: 100%; height: 100%; display: block; }
+    #shampoo-base-map .floor { fill: var(--muted); }
+    #shampoo-base-map .fairy { fill: var(--viz-series-2); fill-opacity: .12; }
+    #shampoo-base-map .virus { fill: var(--viz-series-3); fill-opacity: .12; }
+    #shampoo-base-map .wall { fill: none; stroke: var(--muted-foreground); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+    #shampoo-base-map .route { fill: none; stroke: var(--viz-series-1); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+    #shampoo-base-map .bypass { stroke-dasharray: 5 5; }
+    #shampoo-base-map .furniture { fill: var(--muted-foreground); fill-opacity: .3; }
+    #shampoo-base-map .label { position: absolute; text-align: center; transform: translateX(-50%); font-weight: 500; }
+    #shampoo-base-map .sub { font-weight: 400; }
+    #shampoo-base-map .left { left: 13%; width: 23%; top: 21%; }
+    #shampoo-base-map .center { left: 50%; width: 36%; top: 20%; }
+    #shampoo-base-map .right { left: 87%; width: 23%; top: 20%; }
+    #shampoo-base-map .lower { left: 50%; width: 36%; top: 65%; }
+    #shampoo-base-map .furniture-label { left: 50%; width: 28%; top: 33%; }
+    #shampoo-base-map .legend { display: flex; flex-wrap: wrap; gap: calc(var(--font-size-base) * .75); align-items: center; }
+    #shampoo-base-map .legend span { display: inline-flex; align-items: center; gap: calc(var(--font-size-base) * .4); }
+    #shampoo-base-map .sample { display: inline-block; width: 24px; border-top: 2px solid var(--viz-series-1); }
+    #shampoo-base-map .sample.dashed { border-top-style: dashed; }
+  </style>
+  <div class="map" role="img" aria-label="베이스 맵 제안. 왼쪽 화장실은 요정 시작점, 오른쪽 침실의 옷장은 바이러스 시작점이다. 두 거점은 위쪽 거실을 지나는 짧은 중앙 경로와 아래쪽 주방 및 복도의 긴 우회로로 연결된다. 거실 중앙에는 시야를 끊는 가구가 있다. 실제 치수는 미정이다.">
+    <svg class="plan" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <rect class="floor" x="2" y="17" width="22" height="71" />
+      <rect class="fairy" x="2" y="17" width="22" height="71" />
+      <rect class="floor" x="76" y="17" width="22" height="71" />
+      <rect class="virus" x="76" y="17" width="22" height="71" />
+      <rect class="floor" x="32" y="17" width="36" height="36" />
+      <rect class="floor" x="32" y="63" width="36" height="25" />
+      <rect class="floor" x="24" y="38" width="8" height="12" />
+      <rect class="floor" x="68" y="38" width="8" height="12" />
+      <rect class="floor" x="24" y="75" width="8" height="10" />
+      <rect class="floor" x="68" y="75" width="8" height="10" />
+      <path class="wall" d="M24 38 V17 H2 V88 H24 V85 M24 50 V75 M76 38 V17 H98 V88 H76 V85 M76 50 V75 M32 38 V17 H68 V38 M32 50 V53 H68 V50 M32 75 V63 H68 V75 M32 85 V88 H68 V85 M24 38 H32 M24 50 H32 M68 38 H76 M68 50 H76 M24 75 H32 M24 85 H32 M68 75 H76 M68 85 H76" />
+      <rect class="furniture" x="44" y="38" width="12" height="5" />
+      <path class="route" d="M13 44 H40 L43 48 H57 L60 44 H87" />
+      <path class="route bypass" d="M13 44 V80 H87 V44" />
+    </svg>
+    <div class="label left">화장실<br><span class="sub text-small">요정 시작</span></div>
+    <div class="label center">거실<br><span class="sub text-small">중앙 경합</span></div>
+    <div class="label right">침실 · 옷장<br><span class="sub text-small">바이러스 시작</span></div>
+    <div class="label lower">주방 · 복도</div>
+    <div class="label furniture-label sub text-small">시야 차단 가구</div>
+  </div>
+  <div class="legend text-small" aria-hidden="true">
+    <span><i class="sample"></i>짧은 중앙 경로</span>
+    <span><i class="sample dashed"></i>긴 우회로</span>
+    <span>연결·동선 제안 / 실제 치수 미정</span>
+  </div>
+</div>

@@ -1,0 +1,15 @@
+{
+  "tool": "built-in image_gen",
+  "reference": "assert_referance/aa86f4a3-066b-4e93-bcba-9e1d73ce7949.webp",
+  "transparent_background": true,
+  "assets": [
+    {
+      "path": "ShampooFairy/Assets/ShampooFairy/Characters/Art/Phantom.png",
+      "prompt": "Use case: background-extraction. Asset type: transparent game sprite for a Unity billboard in a 3D world. Input image is reference and edit target: use ONLY the large Phantom character at top left, the dark purple cat-shaped ghost/slime with yellow-green sleepy eyes, pink purple puddle body and curled purple smoke above head. Extract/recreate that single character faithfully with crisp smooth dark outlines and flat cel shading. Keep its exact recognizable design, proportions, expression and colors. Full body centered in square canvas with 8 percent transparent padding, feet/puddle base horizontally level near bottom. Remove surrounding text, arrows, labels, sparkles, floating square decorative particles, ground shadow, borders and all other characters. A single pose, not a sheet. Actual alpha transparent background. No new accessories or text."
+    },
+    {
+      "path": "ShampooFairy/Assets/ShampooFairy/Characters/Art/Nyaonix.png",
+      "prompt": "Use case: background-extraction. Asset type: transparent game sprite for a Unity billboard in a 3D world. Input image is reference and edit target: use ONLY the large Nyaonix character at bottom left, a cream pink fairy cat in left-facing three-quarter pose, huge expressive eyes, pink flower next to ear, lavender butterfly wings, magenta neck bow with yellow bell, thin pink tail ending in fluffy cream flower shape. Extract/recreate this single character faithfully with crisp smooth dark outlines and flat cel shading. Keep its recognizable design, proportions, expression and colors, full wings and tail intact. Full body centered in square canvas with 8 percent transparent padding. Remove all surrounding text, arrows, labels, stars, ground shadow, borders and all other characters. A single pose, not a sheet. Actual alpha transparent background. No new accessories or text."
+    }
+  ]
+}
